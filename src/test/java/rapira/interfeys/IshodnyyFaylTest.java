@@ -1,0 +1,58 @@
+package rapira.interfeys;
+
+import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class IshodnyyFaylTest {
+    @TempDir Path papka;
+
+    @Test
+    void sohranenieSleduetFormatuFayla() throws IOException {
+        Path put = papka.resolve("test.rap");
+        for (String perevod : List.of("\n", "\r\n", "\r")) {
+            for (String bom : List.of("", "\uFEFF")) {
+                Files.writeString(put, bom + "ИМЕНА а;" + perevod + "КНЦ;");
+                var prochitannyy = IshodnyyFayl.otkryt(put);
+                assertEquals("ИМЕНА а;" + perevod + "КНЦ;", prochitannyy.kod());
+                var fayl = prochitannyy.fayl().sohranit("ИМЕНА б;\nКНЦ;");
+                assertEquals(bom + "ИМЕНА б;" + perevod + "КНЦ;", Files.readString(put));
+                fayl.sohranit("ИМЕНА в;\nКНЦ;");
+                assertEquals(bom + "ИМЕНА в;" + perevod + "КНЦ;", Files.readString(put));
+            }
+        }
+    }
+
+    @Test
+    void sohraneniePriVneshnemIzmenenii() throws IOException {
+        Path put = papka.resolve("test.rap");
+        Files.writeString(put, "Исходная версия");
+        var fayl = IshodnyyFayl.otkryt(put).fayl();
+        Files.writeString(put, "Изменение с диска");
+        assertThrows(IOException.class, () -> fayl.sohranit("Изменение в редакторе"));
+        assertEquals("Изменение с диска", Files.readString(put));
+        try (var spisok = Files.list(papka)) {
+            assertEquals(List.of(put), spisok.toList());
+        }
+    }
+
+    @Test
+    void nevalidnyyTekstNeZamenyaetsyaPriSohranenii() throws IOException {
+        Path put = papka.resolve("test.rap");
+        Files.writeString(put, "КНЦ;");
+        var fayl = IshodnyyFayl.otkryt(put).fayl();
+        assertThrows(CharacterCodingException.class, () -> fayl.sohranit("\uD800"));
+        assertEquals("КНЦ;", Files.readString(put));
+
+        Files.write(put, new byte[]{(byte) 0xC0});
+        assertThrows(CharacterCodingException.class, () -> IshodnyyFayl.otkryt(put));
+    }
+}

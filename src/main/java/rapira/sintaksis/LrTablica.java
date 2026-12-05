@@ -46,39 +46,93 @@ final class LrTablica {
 
         String[] usloviyaSdviga = new String[CHISLO_SOSTOYANIY];
         try (BufferedReader chitatel = otkryt("lr.tsv")) {
+            int nomerStroki = 0;
             for (String stroka; (stroka = chitatel.readLine()) != null; ) {
-                String[] polya = stroka.split("\\t", -1);
-                int sostoyanie = Integer.parseInt(polya[0]);
-                String simvol = polya[2];
-                switch (polya[1]) {
-                    case "A" -> tablica.dopusk = neterminaly.get(simvol);
-                    case "G" -> {
-                        int cel = Integer.parseInt(polya[3]);
-                        if (neterminaly.containsKey(simvol)) {
-                            tablica.perehody[sostoyanie][neterminaly.get(simvol)] = cel;
-                        } else {
-                            tablica.sdvigi[sostoyanie][terminaly.get(simvol).ordinal()] = cel;
-                        }
-                    }
-                    case "R" -> {
-                        Pravilo pravilo = pravila.get(polya[3]);
-                        if ("*default*".equals(simvol)) {
-                            Arrays.fill(tablica.svertki[sostoyanie], pravilo);
-                        } else {
-                            for (String vhod : simvol.split(" ")) {
-                                tablica.svertki[sostoyanie][terminaly.get(vhod).ordinal()] = pravilo;
-                            }
-                        }
-                    }
-                    case "S" -> usloviyaSdviga[sostoyanie] = simvol;
-                    default -> throw new IllegalStateException("Неизвестная строка LR-таблицы: " + stroka);
+                nomerStroki++;
+                try {
+                    tablica.prochitatDeystvie(stroka, neterminaly, terminaly, usloviyaSdviga);
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalStateException("lr.tsv, строка " + nomerStroki + ": " + e.getMessage(), e);
                 }
             }
         } catch (IOException e) {
             throw new IllegalStateException("Ошибка чтения решающей LR-таблицы", e);
         }
+        if (tablica.dopusk == NET_PEREHODA) {
+            throw new IllegalStateException("В lr.tsv отсутствует действие допуска.");
+        }
         tablica.proveritSdvigi(usloviyaSdviga);
         return tablica;
+    }
+
+    private void prochitatDeystvie(String stroka, Map<String, Integer> neterminaly,
+                                   Map<String, VidLeksemy> terminaly, String[] usloviyaSdviga) {
+        String[] polya = stroka.split("\\t", -1);
+        if (polya.length != 4) {
+            throw new IllegalArgumentException("ожидались четыре поля");
+        }
+        int sostoyanie = nomerSostoyaniya(polya[0]);
+        String simvol = polya[2];
+        switch (polya[1]) {
+            case "A" -> {
+                if (sostoyanie != 0 || dopusk != NET_PEREHODA) {
+                    throw new IllegalArgumentException("ожидался один допуск в состоянии 0");
+                }
+                dopusk = nayti(neterminaly, simvol);
+            }
+            case "G" -> {
+                int cel = nomerSostoyaniya(polya[3]);
+                Integer neterminal = neterminaly.get(simvol);
+                int[] perehodyStroki = neterminal == null ? sdvigi[sostoyanie] : perehody[sostoyanie];
+                int kolonka = neterminal == null ? nayti(terminaly, simvol).ordinal() : neterminal;
+                if (perehodyStroki[kolonka] != NET_PEREHODA) {
+                    throw new IllegalArgumentException("повторный переход по символу " + simvol);
+                }
+                perehodyStroki[kolonka] = cel;
+            }
+            case "R" -> {
+                Pravilo pravilo = nayti(pravila, polya[3]);
+                if ("*default*".equals(simvol)) {
+                    for (int i = 0; i < CHISLO_TERMINALOV; i++) {
+                        zapisatSvertku(sostoyanie, i, pravilo);
+                    }
+                } else {
+                    for (String vhod : simvol.split(" ")) {
+                        zapisatSvertku(sostoyanie, nayti(terminaly, vhod).ordinal(), pravilo);
+                    }
+                }
+            }
+            case "S" -> {
+                if (usloviyaSdviga[sostoyanie] != null) {
+                    throw new IllegalArgumentException("повторная строка сдвига");
+                }
+                usloviyaSdviga[sostoyanie] = simvol;
+            }
+            default -> throw new IllegalArgumentException("неизвестное действие «" + polya[1] + "»");
+        }
+    }
+
+    private void zapisatSvertku(int sostoyanie, int terminal, Pravilo pravilo) {
+        if (svertki[sostoyanie][terminal] != null) {
+            throw new IllegalArgumentException("повторная свёртка для одного терминала");
+        }
+        svertki[sostoyanie][terminal] = pravilo;
+    }
+
+    private static int nomerSostoyaniya(String pole) {
+        int nomer = Integer.parseInt(pole);
+        if (nomer < 0 || nomer >= CHISLO_SOSTOYANIY) {
+            throw new IllegalArgumentException("неизвестное состояние " + nomer);
+        }
+        return nomer;
+    }
+
+    private static <T> T nayti(Map<String, T> znacheniya, String imya) {
+        T znachenie = znacheniya.get(imya);
+        if (znachenie == null) {
+            throw new IllegalArgumentException("неизвестный символ или правило «" + imya + "»");
+        }
+        return znachenie;
     }
 
     private void proveritSdvigi(String[] usloviya) {
@@ -108,10 +162,15 @@ final class LrTablica {
         try (BufferedReader chitatel = otkryt("pravila.tsv")) {
             for (String stroka; (stroka = chitatel.readLine()) != null; ) {
                 String[] polya = stroka.split("\\t", 2);
-                String[] storony = polya[1].split(" ::= ", 2);
+                String[] storony = polya.length == 2 ? polya[1].split(" ::= ", 2) : new String[0];
+                if (storony.length != 2 || polya[0].isBlank() || storony[0].isBlank() || storony[1].isBlank()) {
+                    throw new IllegalStateException("Некорректная запись в pravila.tsv: " + stroka);
+                }
                 int sleva = neterminaly.computeIfAbsent(storony[0], klyuch -> neterminaly.size());
                 int dlina = "ε".equals(storony[1]) ? 0 : storony[1].split(" ").length;
-                pravila.put(polya[0], new Pravilo(polya[0], polya[1], sleva, dlina));
+                if (pravila.putIfAbsent(polya[0], new Pravilo(polya[0], polya[1], sleva, dlina)) != null) {
+                    throw new IllegalStateException("Повтор правила " + polya[0] + " в pravila.tsv");
+                }
             }
         } catch (IOException e) {
             throw new IllegalStateException("Ошибка чтения правил грамматики", e);

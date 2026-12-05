@@ -43,13 +43,12 @@ final class GeneratorBaytkoda {
         }
 
         method.visitLabel(start);
-        var operatory = new ArrayDeque<Runnable>();
-        for (int i = programma.operatory().size() - 1; i >= 0; i--) {
-            Derevo.Operator operator = programma.operatory().get(i);
-            operatory.push(() -> zapisatOperator(operator, operatory));
-        }
-        while (!operatory.isEmpty()) {
-            operatory.pop().run();
+        var vetvi = new ArrayDeque<Runnable>();
+        for (Derevo.Operator operator : programma.operatory()) {
+            zapisatOperator(operator, vetvi);
+            while (!vetvi.isEmpty()) {
+                vetvi.pop().run();
+            }
         }
         slots.forEach(this::printValue);
         method.visitInsn(RETURN);

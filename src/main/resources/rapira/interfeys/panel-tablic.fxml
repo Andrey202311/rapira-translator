@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+
+<TabPane fx:id="vkladki" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" minWidth="365" tabClosingPolicy="UNAVAILABLE" styleClass="analysis-tables"
+         fx:controller="rapira.interfeys.PanelTablic">
+    <tabs>
+        <Tab text="Лексемы">
+            <TableView fx:id="leksemy">
+                <columnResizePolicy>
+                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                </columnResizePolicy>
+                <placeholder>
+                    <Label text="Нет лексем"/>
+                </placeholder>
+                <columns>
+                    <TableColumn fx:id="stroka" text="Строка" minWidth="72" prefWidth="74" maxWidth="76" sortable="false"/>
+                    <TableColumn fx:id="stolbec" text="Столбец" minWidth="80" prefWidth="82" maxWidth="84" sortable="false"/>
+                    <TableColumn fx:id="terminal" text="Тип токена" minWidth="90" prefWidth="94" maxWidth="96" sortable="false"/>
+                    <TableColumn fx:id="tekst" text="Лексема" prefWidth="175" sortable="false"/>
+                </columns>
+            </TableView>
+        </Tab>
+        <Tab text="Идентификаторы">
+            <TableView fx:id="identifikatory" accessibleText="Идентификаторы. Строка и столбец первого вхождения.">
+                <columnResizePolicy>
+                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                </columnResizePolicy>
+                <placeholder>
+                    <Label text="Нет идентификаторов"/>
+                </placeholder>
+                <columns>
+                    <TableColumn fx:id="imya" text="Имя" minWidth="48" prefWidth="120"/>
+                    <TableColumn fx:id="pervayaStroka" text="Строка" minWidth="65" prefWidth="74" maxWidth="83"/>
+                    <TableColumn fx:id="pervyyStolbec" text="Столбец" minWidth="74" prefWidth="82" maxWidth="91"/>
+                    <TableColumn fx:id="vhozhdeniya" text="Всего" minWidth="63" prefWidth="73" maxWidth="78"/>
+                </columns>
+            </TableView>
+        </Tab>
+        <Tab text="Константы">
+            <TableView fx:id="konstanty">
+                <columnResizePolicy>
+                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                </columnResizePolicy>
+                <placeholder>
+                    <Label text="Нет констант"/>
+                </placeholder>
+                <columns>
+                    <TableColumn fx:id="znachenie" text="Значение" prefWidth="105"/>
+                    <TableColumn fx:id="zapisKonstanty" text="Первая запись" prefWidth="150"/>
+                    <TableColumn fx:id="povtoryKonstanty" text="Вхождения" prefWidth="100"/>
+                </columns>
+            </TableView>
+        </Tab>
+    </tabs>
+</TabPane>

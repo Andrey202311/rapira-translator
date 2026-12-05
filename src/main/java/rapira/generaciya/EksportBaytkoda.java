@@ -17,7 +17,7 @@ public final class EksportBaytkoda {
     private EksportBaytkoda() {
     }
 
-    public record Rezultat(Path klass, Path listing) {
+    public record Rezultat(Path klass, Path listing, String tekstListinga) {
     }
 
     public static Rezultat sohranit(Derevo.Programma programma, Path papkaNaznacheniya) throws IOException {
@@ -43,8 +43,10 @@ public final class EksportBaytkoda {
             if (kod != 0) {
                 throw new IOException("Не удалось подготовить листинг javap. " + oshibki.toString().strip());
             }
-            Files.writeString(listing, vyvod.toString());
-            return new Rezultat(klass, listing);
+            // У javap на Windows внутри lookupswitch встречается двойной CR.
+            String tekstListinga = vyvod.toString().replace("\r", "");
+            Files.writeString(listing, tekstListinga);
+            return new Rezultat(klass, listing, tekstListinga);
         } catch (IOException | RuntimeException e) {
             for (Path put : new Path[]{listing, klass, papka}) {
                 try {

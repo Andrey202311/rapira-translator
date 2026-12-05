@@ -3,6 +3,7 @@ package rapira.interfeys;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -14,14 +15,20 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 
 final class IshodnyyFayl {
+    private static final String BOM = "\uFEFF";
+
     private final Path put;
     private final Path realnyyPut;
     private final byte[] kontrolnayaSumma;
+    private final boolean estBom;
+    private final String perevodStroki;
 
-    private IshodnyyFayl(Path put, Path realnyyPut, byte[] kontrolnayaSumma) {
+    private IshodnyyFayl(Path put, Path realnyyPut, byte[] kontrolnayaSumma, boolean estBom, String perevodStroki) {
         this.put = put;
         this.realnyyPut = realnyyPut;
         this.kontrolnayaSumma = kontrolnayaSumma;
+        this.estBom = estBom;
+        this.perevodStroki = perevodStroki;
     }
 
     record Prochitannyy(String kod, IshodnyyFayl fayl) {
@@ -31,14 +38,17 @@ final class IshodnyyFayl {
         Path realnyyPut = put.toRealPath();
         byte[] dannye = Files.readAllBytes(realnyyPut);
         String kod = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(dannye)).toString();
-        if (kod.startsWith("\uFEFF")) {
-            kod = kod.substring(1);
-        }
-        return new Prochitannyy(kod, new IshodnyyFayl(put, realnyyPut, sha256().digest(dannye)));
+        boolean estBom = kod.startsWith(BOM);
+        String soderzhimoe = estBom ? kod.substring(BOM.length()) : kod;
+        return new Prochitannyy(soderzhimoe, new IshodnyyFayl(put, realnyyPut, sha256().digest(dannye),
+                estBom, naytiPerevodStroki(soderzhimoe)));
     }
 
     IshodnyyFayl sohranit(String kod) throws IOException {
-        byte[] dannye = kod.getBytes(StandardCharsets.UTF_8);
+        String tekst = (estBom ? BOM : "") + kod.replace("\n", perevodStroki);
+        ByteBuffer utf8 = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(tekst));
+        byte[] dannye = new byte[utf8.remaining()];
+        utf8.get(dannye);
         Path vremennyy = Files.createTempFile(realnyyPut.getParent(), ".rapira-", ".tmp");
         try {
             Files.write(vremennyy, dannye);
@@ -49,10 +59,28 @@ final class IshodnyyFayl {
                 proveritVersiyu();
                 Files.move(vremennyy, realnyyPut, StandardCopyOption.REPLACE_EXISTING);
             }
-            return new IshodnyyFayl(put, realnyyPut, sha256().digest(dannye));
-        } finally {
-            Files.deleteIfExists(vremennyy);
+            return new IshodnyyFayl(put, realnyyPut, sha256().digest(dannye), estBom, perevodStroki);
+        } catch (IOException | RuntimeException e) {
+            try {
+                Files.deleteIfExists(vremennyy);
+            } catch (IOException oshibkaOchistki) {
+                e.addSuppressed(oshibkaOchistki);
+            }
+            throw e;
         }
+    }
+
+    private static String naytiPerevodStroki(String kod) {
+        for (int i = 0; i < kod.length(); i++) {
+            char znak = kod.charAt(i);
+            if (znak == '\r') {
+                return i + 1 < kod.length() && kod.charAt(i + 1) == '\n' ? "\r\n" : "\r";
+            }
+            if (znak == '\n') {
+                break;
+            }
+        }
+        return "\n";
     }
 
     private void proveritVersiyu() throws IOException {
