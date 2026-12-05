@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+
+<TableView xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="rapira.lexika.OknoTrassy" fx:id="shagi"
+           prefWidth="660" prefHeight="440" stylesheets="@rapira.css">
+    <columnResizePolicy>
+        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+    </columnResizePolicy>
+    <columns>
+        <TableColumn fx:id="sostoyanie" text="Состояние" prefWidth="115" sortable="false"/>
+        <TableColumn fx:id="vhod" text="Входной токен" prefWidth="155" sortable="false"/>
+        <TableColumn fx:id="deystvie" text="Действие" prefWidth="135" sortable="false"/>
+        <TableColumn fx:id="pravilo" text="Правило №" prefWidth="115" sortable="false"/>
+        <TableColumn fx:id="perehod" text="Переход в" prefWidth="110" sortable="false"/>
+    </columns>
+</TableView>

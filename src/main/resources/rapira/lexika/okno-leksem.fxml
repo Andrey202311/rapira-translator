@@ -60,10 +60,10 @@
                                     <Label text="В таблице пока нет лексем"/>
                                 </placeholder>
                                 <columns>
-                                    <TableColumn fx:id="stroka" text="Строка" prefWidth="84"/>
-                                    <TableColumn fx:id="stolbec" text="Столбец" prefWidth="84"/>
-                                    <TableColumn fx:id="terminal" text="Тип токена" prefWidth="155"/>
-                                    <TableColumn fx:id="tekst" text="Лексема" prefWidth="320"/>
+                                    <TableColumn fx:id="stroka" text="Строка" prefWidth="84" sortable="false"/>
+                                    <TableColumn fx:id="stolbec" text="Столбец" prefWidth="84" sortable="false"/>
+                                    <TableColumn fx:id="terminal" text="Тип токена" prefWidth="155" sortable="false"/>
+                                    <TableColumn fx:id="tekst" text="Лексема" prefWidth="320" sortable="false"/>
                                 </columns>
                             </TableView>
                         </VBox>
@@ -106,7 +106,11 @@
         </SplitPane>
     </center>
     <bottom>
-        <Label fx:id="sostoyanie" text="Выберите готовый тест или откройте файл UTF-8."
-               wrapText="true" maxWidth="Infinity" styleClass="status-bar"/>
+        <HBox alignment="CENTER_LEFT" spacing="12" styleClass="status-bar">
+            <Label fx:id="sostoyanie" text="Выберите готовый тест или откройте файл UTF-8."
+                   wrapText="true" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+            <Button fx:id="hodRazbora" text="Ход LR-разбора" visible="false" managed="false"
+                    onAction="#pokazatHodRazbora"/>
+        </HBox>
     </bottom>
 </BorderPane>

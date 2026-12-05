@@ -1,13 +1,14 @@
 package rapira.lexika;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory,
-                     List<Konstanta> konstanty, String oshibka) {
+                     List<Konstanta> konstanty, Leksema konecVvoda, String oshibka) {
     record Imya(Leksema pervoe, int vhozhdeniya) {
     }
 
@@ -28,6 +29,7 @@ record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory,
         Map<String, Schetchik> imena = new LinkedHashMap<>();
         Map<Integer, Schetchik> chisla = new LinkedHashMap<>();
         String oshibka = null;
+        Leksema konecVvoda = null;
 
         try {
             Leksema leksema = potok.sleduyushchaya();
@@ -41,6 +43,7 @@ record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory,
                 }
                 leksema = potok.sleduyushchaya();
             }
+            konecVvoda = leksema;
         } catch (OshibkaLeksiki e) {
             oshibka = e.getMessage();
         }
@@ -55,7 +58,7 @@ record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory,
             Schetchik schetchik = zapis.getValue();
             konstanty.add(new Konstanta(zapis.getKey(), schetchik.pervoe, schetchik.vhozhdeniya));
         }
-        return new TablicyRazbora(leksemy, List.copyOf(identifikatory), List.copyOf(konstanty), oshibka);
+        return new TablicyRazbora(Collections.unmodifiableList(leksemy), List.copyOf(identifikatory), List.copyOf(konstanty), konecVvoda, oshibka);
     }
 
     private static <K> void uchest(Map<K, Schetchik> zapis, K klyuch, Leksema leksema) {

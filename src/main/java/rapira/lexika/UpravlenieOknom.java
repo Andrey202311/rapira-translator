@@ -7,6 +7,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
@@ -32,11 +33,15 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.stage.Stage;
+
+import rapira.sintaksis.LrRazbor;
 
 public final class UpravlenieOknom {
     @FXML private Button otkryt;
     @FXML private Button sohranitFayl;
     @FXML private Button proveritKod;
+    @FXML private Button hodRazbora;
     @FXML private ListView<Path> gotovyeTesty;
     @FXML private Label netTestov;
     @FXML private TextArea ishodnyyKod;
@@ -59,6 +64,9 @@ public final class UpravlenieOknom {
     @FXML private TableColumn<TablicyRazbora.Konstanta, String> zapisKonstanty;
     @FXML private TableColumn<TablicyRazbora.Konstanta, Number> povtoryKonstanty;
 
+    private final LrRazbor lrRazbor = new LrRazbor();
+    private TablicyRazbora vhodDlyaTrassy;
+    private Stage oknoTrassy;
     private boolean rezultatyAktualny;
     private String rezultatProverki;
     private boolean zanyato;
@@ -67,6 +75,7 @@ public final class UpravlenieOknom {
 
     @FXML
     private void initialize() {
+        hodRazbora.managedProperty().bind(hodRazbora.visibleProperty());
         chislovoyStolbec(stroka, Leksema::stroka);
         chislovoyStolbec(stolbec, Leksema::stolbec);
         terminal.setCellValueFactory(kletka -> new ReadOnlyStringWrapper(kletka.getValue().vid().terminal()));
@@ -234,7 +243,10 @@ public final class UpravlenieOknom {
             @Override
             protected RezultatFayla call() throws Exception {
                 String kod = ishodnik.call();
-                return new RezultatFayla(kod, TablicyRazbora.sobrat(new PotokLeksem(kod)));
+                TablicyRazbora tablicy = TablicyRazbora.sobrat(new PotokLeksem(kod));
+                LrRazbor.Oshibka oshibka = tablicy.konecVvoda() == null
+                        ? null : lrRazbor.razobrat(tablicy.leksemy(), tablicy.konecVvoda());
+                return new RezultatFayla(kod, tablicy, oshibka);
             }
         };
         analiz.setOnSucceeded(sobytie -> {
@@ -253,7 +265,9 @@ public final class UpravlenieOknom {
                     rezultaty.setDividerPositions(0.36);
                 }
             }
+            zakrytTrassu();
             TablicyRazbora rezultat = rezultatFayla.tablicy();
+            vhodDlyaTrassy = rezultat.konecVvoda() == null ? null : rezultat;
             leksemy.setItems(FXCollections.observableList(rezultat.leksemy()));
             identifikatory.setItems(FXCollections.observableArrayList(rezultat.identifikatory()));
             konstanty.setItems(FXCollections.observableArrayList(rezultat.konstanty()));
@@ -261,7 +275,11 @@ public final class UpravlenieOknom {
                     ? "Лексем: " + rezultat.leksemy().size()
                             + " · Идентификаторов: " + rezultat.identifikatory().size()
                             + " · Констант: " + rezultat.konstanty().size()
+                            + " · Синтаксис: ошибок нет"
                     : rezultat.oshibka();
+            if (rezultatFayla.oshibkaSintaksisa() != null) {
+                rezultatProverki = rezultatFayla.oshibkaSintaksisa().soobshchenie();
+            }
             sostoyanie.setText(rezultatProverki);
             rezultatyAktualny = true;
             ustanovitZanyatost(false);
@@ -286,6 +304,9 @@ public final class UpravlenieOknom {
 
     private void ochistitTablicy() {
         rezultatyAktualny = false;
+        vhodDlyaTrassy = null;
+        obnovitKnopkuTrassy();
+        zakrytTrassu();
         leksemy.setItems(FXCollections.observableArrayList());
         identifikatory.setItems(FXCollections.observableArrayList());
         konstanty.setItems(FXCollections.observableArrayList());
@@ -293,6 +314,7 @@ public final class UpravlenieOknom {
 
     private void ustanovitZanyatost(boolean zanyato) {
         this.zanyato = zanyato;
+        obnovitKnopkuTrassy();
         obnovitKnopkuSohraneniya();
         proveritKod.setDisable(zanyato);
         ishodnyyKod.setEditable(!zanyato);
@@ -318,6 +340,53 @@ public final class UpravlenieOknom {
         return otkrytyyFayl != null && !ishodnyyKod.getText().equals(sohranennyyKod);
     }
 
-    private record RezultatFayla(String kod, TablicyRazbora tablicy) {
+    @FXML
+    private void pokazatHodRazbora() {
+        if (oknoTrassy != null) {
+            oknoTrassy.toFront();
+            return;
+        }
+
+        TablicyRazbora vhod = vhodDlyaTrassy;
+        ustanovitZanyatost(true);
+        sostoyanie.setText("Построение хода LR-разбора…");
+        Task<List<LrRazbor.Shag>> zadacha = new Task<>() {
+            @Override
+            protected List<LrRazbor.Shag> call() {
+                List<LrRazbor.Shag> shagi = new ArrayList<>();
+                lrRazbor.razobrat(vhod.leksemy(), vhod.konecVvoda(), shagi::add);
+                return shagi;
+            }
+        };
+        zadacha.setOnSucceeded(sobytie -> {
+            sostoyanie.setText(rezultatProverki);
+            try {
+                oknoTrassy = OknoTrassy.sozdat(otkryt.getScene().getWindow(), zadacha.getValue());
+                oknoTrassy.setOnHidden(skrytie -> oknoTrassy = null);
+                oknoTrassy.show();
+            } catch (IOException e) {
+                sostoyanie.setText("Ошибка открытия хода LR-разбора: " + e.getMessage());
+            }
+            ustanovitZanyatost(false);
+        });
+        zadacha.setOnFailed(sobytie -> {
+            sostoyanie.setText("Ошибка построения хода LR-разбора: " + zadacha.getException().getMessage());
+            ustanovitZanyatost(false);
+        });
+        zapustitVFone(zadacha);
+    }
+
+    private void obnovitKnopkuTrassy() {
+        hodRazbora.setVisible(vhodDlyaTrassy != null);
+        hodRazbora.setDisable(zanyato);
+    }
+
+    private void zakrytTrassu() {
+        if (oknoTrassy != null) {
+            oknoTrassy.hide();
+        }
+    }
+
+    private record RezultatFayla(String kod, TablicyRazbora tablicy, LrRazbor.Oshibka oshibkaSintaksisa) {
     }
 }
