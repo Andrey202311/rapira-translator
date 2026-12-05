@@ -24,12 +24,12 @@ public final class PotokLeksem {
     }
 
     public static PotokLeksem izFayla(Path put) throws IOException {
-        PotokLeksem potok = new PotokLeksem(Files.readString(put, StandardCharsets.UTF_8));
-        if (potok.tekst.startsWith("\uFEFF")) {
-            potok.poziciya = 1;
-            potok.nachaloStroki = 1;
-        }
-        return potok;
+        return new PotokLeksem(prochitatFayl(put));
+    }
+
+    static String prochitatFayl(Path put) throws IOException {
+        String tekst = Files.readString(put, StandardCharsets.UTF_8);
+        return tekst.startsWith("\uFEFF") ? tekst.substring(1) : tekst;
     }
 
     public Leksema sleduyushchaya() throws OshibkaLeksiki {

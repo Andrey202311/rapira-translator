@@ -12,9 +12,14 @@ public final class OknoLeksem extends Application {
     public void start(Stage okno) throws IOException {
         FXMLLoader zagruzchik = new FXMLLoader(OknoLeksem.class.getResource("okno-leksem.fxml"));
         okno.setScene(new Scene(zagruzchik.load()));
+        UpravlenieOknom upravlenie = zagruzchik.getController();
+        okno.setOnCloseRequest(sobytie -> {
+            sobytie.consume();
+            upravlenie.zakrytOkno();
+        });
         okno.setTitle("Лексический анализатор Рапиры");
-        okno.setMinWidth(600);
-        okno.setMinHeight(360);
+        okno.setMinWidth(900);
+        okno.setMinHeight(480);
         okno.show();
     }
 }

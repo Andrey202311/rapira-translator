@@ -1,24 +1,32 @@
 package rapira.lexika;
 
-import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory, String oshibka) {
+record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory,
+                     List<Konstanta> konstanty, String oshibka) {
     record Imya(Leksema pervoe, int vhozhdeniya) {
     }
 
-    static TablicyRazbora izFayla(Path put) throws IOException {
-        return sobrat(PotokLeksem.izFayla(put));
+    record Konstanta(int znachenie, Leksema pervaya, int vhozhdeniya) {
+    }
+
+    private static final class Schetchik {
+        private final Leksema pervoe;
+        private int vhozhdeniya = 1;
+
+        private Schetchik(Leksema pervoe) {
+            this.pervoe = pervoe;
+        }
     }
 
     static TablicyRazbora sobrat(PotokLeksem potok) {
         List<Leksema> leksemy = new ArrayList<>();
-        Map<String, Imya> imena = new LinkedHashMap<>();
+        Map<String, Schetchik> imena = new LinkedHashMap<>();
+        Map<Integer, Schetchik> chisla = new LinkedHashMap<>();
         String oshibka = null;
 
         try {
@@ -26,18 +34,36 @@ record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory, String o
             while (leksema.vid() != VidLeksemy.KONEC_VVODA) {
                 leksemy.add(leksema);
                 if (leksema.vid() == VidLeksemy.IDENTIFIKATOR) {
-                    Leksema tekushchaya = leksema;
-                    String klyuch = tekushchaya.tekst().toLowerCase(Locale.ROOT);
-                    // Первое написание и координаты остаются в строке таблицы.
-                    imena.compute(klyuch, (k, imya) -> imya == null
-                            ? new Imya(tekushchaya, 1)
-                            : new Imya(imya.pervoe(), imya.vhozhdeniya() + 1));
+                    String klyuch = leksema.tekst().toLowerCase(Locale.ROOT);
+                    uchest(imena, klyuch, leksema);
+                } else if (leksema.vid() == VidLeksemy.KONSTANTA) {
+                    uchest(chisla, Integer.parseInt(leksema.tekst()), leksema);
                 }
                 leksema = potok.sleduyushchaya();
             }
         } catch (OshibkaLeksiki e) {
             oshibka = e.getMessage();
         }
-        return new TablicyRazbora(leksemy, List.copyOf(imena.values()), oshibka);
+
+        // Счётчики нужны только при разборе. В таблицу идут готовые неизменяемые записи.
+        List<Imya> identifikatory = new ArrayList<>(imena.size());
+        for (Schetchik schetchik : imena.values()) {
+            identifikatory.add(new Imya(schetchik.pervoe, schetchik.vhozhdeniya));
+        }
+        List<Konstanta> konstanty = new ArrayList<>(chisla.size());
+        for (var zapis : chisla.entrySet()) {
+            Schetchik schetchik = zapis.getValue();
+            konstanty.add(new Konstanta(zapis.getKey(), schetchik.pervoe, schetchik.vhozhdeniya));
+        }
+        return new TablicyRazbora(leksemy, List.copyOf(identifikatory), List.copyOf(konstanty), oshibka);
+    }
+
+    private static <K> void uchest(Map<K, Schetchik> zapis, K klyuch, Leksema leksema) {
+        Schetchik schetchik = zapis.get(klyuch);
+        if (schetchik == null) {
+            zapis.put(klyuch, new Schetchik(leksema));
+        } else {
+            schetchik.vhozhdeniya++;
+        }
     }
 }
