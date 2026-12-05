@@ -56,7 +56,7 @@ public final class ProverkaLrRazbora {
 
     private static List<LrRazbor.Shag> uspeh(String kod) {
         var vhod = TablicyRazbora.sobrat(new PotokLeksem(kod));
-        require(vhod.oshibka() == null, vhod.oshibka());
+        require(vhod.oshibka() == null, String.valueOf(vhod.oshibka()));
         List<LrRazbor.Shag> shagi = new ArrayList<>();
         var oshibka = PARSER.razobrat(vhod.leksemy(), vhod.konecVvoda(), shagi::add);
         require(oshibka == null, oshibka == null ? "" : oshibka.soobshchenie());
@@ -67,7 +67,7 @@ public final class ProverkaLrRazbora {
 
     private static void oshibka(String kod, int stroka, int stolbec, VidLeksemy ozhidanie) {
         var vhod = TablicyRazbora.sobrat(new PotokLeksem(kod));
-        require(vhod.oshibka() == null, vhod.oshibka());
+        require(vhod.oshibka() == null, String.valueOf(vhod.oshibka()));
         var oshibka = PARSER.razobrat(vhod.leksemy(), vhod.konecVvoda());
         require(oshibka != null, "Ожидалась ошибка: " + kod);
         require(oshibka.naydeno().stroka() == stroka && oshibka.naydeno().stolbec() == stolbec

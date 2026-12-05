@@ -17,7 +17,7 @@ public final class OknoLeksem extends Application {
             sobytie.consume();
             upravlenie.zakrytOkno();
         });
-        okno.setTitle("Лексический анализатор Рапиры");
+        okno.setTitle("Рапира — анализ исходного кода");
         okno.setMinWidth(900);
         okno.setMinHeight(480);
         okno.show();

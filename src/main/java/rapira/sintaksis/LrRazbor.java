@@ -14,6 +14,16 @@ import static rapira.sintaksis.LrTablica.NET_PEREHODA;
 
 public final class LrRazbor {
     private static final LrTablica TABLICA = LrTablica.zagruzit();
+    private static final List<Produkciya> PRAVILA_GRAMMATIKI = TABLICA.pravila().stream()
+            .map(pravilo -> new Produkciya(pravilo.nomer(), pravilo.tekst()))
+            .toList();
+
+    public record Produkciya(String nomer, String tekst) {
+    }
+
+    public static List<Produkciya> pravilaGrammatiki() {
+        return PRAVILA_GRAMMATIKI;
+    }
 
     public enum Deystvie {
         SDVIG("Сдвиг"), SVERTKA("Свёртка"), DOPUSK("Допуск"), OSHIBKA("Ошибка");
@@ -30,6 +40,9 @@ public final class LrRazbor {
     }
 
     public record Shag(int sostoyanie, Leksema vhod, Deystvie deystvie, int perehod, String pravilo) {
+        public String tekstPravila() {
+            return pravilo == null ? null : TABLICA.tekstPravila(pravilo);
+        }
     }
 
     public record Oshibka(Leksema naydeno, int sostoyanie, List<VidLeksemy> ozhidalos) {

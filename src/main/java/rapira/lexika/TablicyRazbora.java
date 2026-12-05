@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 
 record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory,
-                     List<Konstanta> konstanty, Leksema konecVvoda, String oshibka) {
+                     List<Konstanta> konstanty, Leksema konecVvoda, OshibkaLeksiki oshibka) {
     record Imya(Leksema pervoe, int vhozhdeniya) {
     }
 
@@ -28,7 +28,7 @@ record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory,
         List<Leksema> leksemy = new ArrayList<>();
         Map<String, Schetchik> imena = new LinkedHashMap<>();
         Map<Integer, Schetchik> chisla = new LinkedHashMap<>();
-        String oshibka = null;
+        OshibkaLeksiki oshibka = null;
         Leksema konecVvoda = null;
 
         try {
@@ -45,7 +45,7 @@ record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory,
             }
             konecVvoda = leksema;
         } catch (OshibkaLeksiki e) {
-            oshibka = e.getMessage();
+            oshibka = e;
         }
 
         // Счётчики нужны только при разборе. В таблицу идут готовые неизменяемые записи.

@@ -8,6 +8,7 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
@@ -18,46 +19,72 @@
         <HBox alignment="CENTER_LEFT" spacing="18" styleClass="top-bar">
             <Label text="Рапира" styleClass="app-name"/>
             <Button fx:id="otkryt" text="Открыть файл…" onAction="#otkrytFayl" styleClass="open-file"/>
-            <Button fx:id="sohranitFayl" text="Сохранить файл" onAction="#sohranitFayl" disable="true"/>
+            <Button fx:id="sohranitFayl" text="Сохранить файл" onAction="#sohranitFayl" disable="true"
+                    styleClass="secondary-action"/>
             <Label fx:id="fayl" text="Файл не выбран" maxWidth="Infinity" minWidth="0"
                    HBox.hgrow="ALWAYS" styleClass="file-name"/>
         </HBox>
     </top>
     <left>
-        <VBox prefWidth="208" minWidth="208" spacing="10" styleClass="example-sidebar">
+        <VBox prefWidth="222" minWidth="222" spacing="5" styleClass="example-sidebar">
             <Label text="Готовые тесты" styleClass="sidebar-title"/>
-            <ListView fx:id="gotovyeTesty" fixedCellSize="34" VBox.vgrow="ALWAYS"
-                      accessibleText="Готовые тесты" styleClass="example-list">
+            <Label text="Корректные" styleClass="sidebar-section"/>
+            <ListView fx:id="gotovyeTesty" fixedCellSize="26" minHeight="32" prefHeight="184" VBox.vgrow="ALWAYS"
+                      accessibleText="Корректные тесты" styleClass="example-list">
                 <placeholder>
-                    <Label fx:id="netTestov" text="В primery нет файлов .rap" wrapText="true"/>
+                    <Label text="Нет тестов"/>
+                </placeholder>
+            </ListView>
+            <Label text="Граничные" styleClass="sidebar-section"/>
+            <ListView fx:id="granichnyeTesty" fixedCellSize="26" minHeight="32" prefHeight="80" VBox.vgrow="ALWAYS"
+                      accessibleText="Граничные тесты" styleClass="example-list">
+                <placeholder>
+                    <Label text="Нет тестов"/>
+                </placeholder>
+            </ListView>
+            <Label text="Ошибки лексики" styleClass="sidebar-section"/>
+            <ListView fx:id="oshibkiLeksiki" fixedCellSize="26" minHeight="32" prefHeight="54" VBox.vgrow="ALWAYS"
+                      accessibleText="Ошибки лексики" styleClass="example-list">
+                <placeholder>
+                    <Label text="Нет тестов"/>
+                </placeholder>
+            </ListView>
+            <Label text="Ошибки грамматики" styleClass="sidebar-section"/>
+            <ListView fx:id="oshibkiGrammatiki" fixedCellSize="26" minHeight="32" prefHeight="54" VBox.vgrow="ALWAYS"
+                      accessibleText="Ошибки грамматики" styleClass="example-list">
+                <placeholder>
+                    <Label text="Нет тестов"/>
                 </placeholder>
             </ListView>
         </VBox>
     </left>
     <fx:define>
         <VBox fx:id="panelKoda" spacing="8" minWidth="220" styleClass="code-panel">
-            <HBox alignment="CENTER_LEFT" spacing="8">
-                <Label text="Исходный код" styleClass="panel-title" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
-                <Button fx:id="proveritKod" text="Проверить код" onAction="#proveritKod" styleClass="open-file"/>
-            </HBox>
+            <Label text="Исходный код" styleClass="panel-title"/>
+            <FlowPane hgap="8" vgap="6" prefWrapLength="200">
+                <Button fx:id="proveritLeksiku" text="Проверить лексику" onAction="#proveritLeksiku"
+                        disable="true" styleClass="open-file, analysis-action"/>
+                <Button fx:id="proveritSintaksis" text="Проверить синтаксис" onAction="#proveritSintaksis"
+                        disable="true" styleClass="open-file, analysis-action"/>
+            </FlowPane>
             <TextArea fx:id="ishodnyyKod" wrapText="false"
                       VBox.vgrow="ALWAYS"
                       styleClass="source-code"/>
         </VBox>
     </fx:define>
     <center>
-        <SplitPane fx:id="rezultaty">
+        <SplitPane fx:id="rezultaty" visible="false" managed="false">
             <items>
                 <SplitPane fx:id="panelTablic" orientation="VERTICAL" dividerPositions="0.44,0.72" minWidth="420">
                     <items>
-                        <VBox minHeight="110" spacing="6" styleClass="table-panel">
+                        <VBox minHeight="84" spacing="6" styleClass="table-panel">
                             <Label text="Таблица лексем" styleClass="panel-title"/>
                             <TableView fx:id="leksemy" VBox.vgrow="ALWAYS">
                                 <columnResizePolicy>
                                     <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
                                 </columnResizePolicy>
                                 <placeholder>
-                                    <Label text="В таблице пока нет лексем"/>
+                                    <Label text="Нет лексем"/>
                                 </placeholder>
                                 <columns>
                                     <TableColumn fx:id="stroka" text="Строка" prefWidth="84" sortable="false"/>
@@ -67,31 +94,31 @@
                                 </columns>
                             </TableView>
                         </VBox>
-                        <VBox minHeight="110" spacing="6" styleClass="table-panel">
+                        <VBox minHeight="84" spacing="6" styleClass="table-panel">
                             <Label text="Таблица идентификаторов" styleClass="panel-title"/>
                             <TableView fx:id="identifikatory" VBox.vgrow="ALWAYS">
                                 <columnResizePolicy>
                                     <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
                                 </columnResizePolicy>
                                 <placeholder>
-                                    <Label text="В таблице пока нет идентификаторов"/>
+                                    <Label text="Нет идентификаторов"/>
                                 </placeholder>
                                 <columns>
-                                    <TableColumn fx:id="imya" text="Имя" prefWidth="217"/>
-                                    <TableColumn fx:id="pervayaStroka" text="Первая строка" prefWidth="130"/>
-                                    <TableColumn fx:id="pervyyStolbec" text="Первый столбец" prefWidth="135"/>
-                                    <TableColumn fx:id="vhozhdeniya" text="Вхождения" prefWidth="120"/>
+                                    <TableColumn fx:id="imya" text="Имя" minWidth="52" prefWidth="217"/>
+                                    <TableColumn fx:id="pervayaStroka" text="Первая строка" minWidth="112" prefWidth="130"/>
+                                    <TableColumn fx:id="pervyyStolbec" text="Первый столбец" minWidth="132" prefWidth="135"/>
+                                    <TableColumn fx:id="vhozhdeniya" text="Вхождения" minWidth="91" prefWidth="120"/>
                                 </columns>
                             </TableView>
                         </VBox>
-                        <VBox minHeight="110" spacing="6" styleClass="table-panel">
+                        <VBox minHeight="84" spacing="6" styleClass="table-panel">
                             <Label text="Таблица констант" styleClass="panel-title"/>
                             <TableView fx:id="konstanty" VBox.vgrow="ALWAYS">
                                 <columnResizePolicy>
                                     <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
                                 </columnResizePolicy>
                                 <placeholder>
-                                    <Label text="В таблице пока нет констант"/>
+                                    <Label text="Нет констант"/>
                                 </placeholder>
                                 <columns>
                                     <TableColumn fx:id="znachenie" text="Значение" prefWidth="120"/>
@@ -106,11 +133,23 @@
         </SplitPane>
     </center>
     <bottom>
-        <HBox alignment="CENTER_LEFT" spacing="12" styleClass="status-bar">
-            <Label fx:id="sostoyanie" text="Выберите готовый тест или откройте файл UTF-8."
-                   wrapText="true" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+        <HBox fx:id="panelItoga" alignment="CENTER_LEFT" spacing="18" styleClass="result-panel">
+            <VBox minWidth="0" spacing="3" HBox.hgrow="ALWAYS">
+                <VBox fx:id="panelDiagnostiki" spacing="3" visible="false" managed="false">
+                    <HBox alignment="CENTER_LEFT" spacing="14">
+                        <Label fx:id="tipOshibki" styleClass="result-title"/>
+                        <Button fx:id="mestoOshibki" onAction="#pereytiKOshibke" styleClass="diagnostics-location"/>
+                    </HBox>
+                    <Label fx:id="opisanieOshibki" wrapText="true" styleClass="result-detail"/>
+                    <Label fx:id="ozhidanie" wrapText="true" styleClass="result-expectation"/>
+                </VBox>
+                <Label fx:id="uspeshnayaProverka" text="Синтаксических ошибок нет" visible="false" managed="false"
+                       styleClass="result-title"/>
+                <Label fx:id="sostoyanie" text="Выберите тест или откройте файл с исходным кодом."
+                       wrapText="true" styleClass="result-detail"/>
+            </VBox>
             <Button fx:id="hodRazbora" text="Ход LR-разбора" visible="false" managed="false"
-                    onAction="#pokazatHodRazbora"/>
+                    onAction="#pokazatHodRazbora" styleClass="secondary-action, trace-action"/>
         </HBox>
     </bottom>
 </BorderPane>

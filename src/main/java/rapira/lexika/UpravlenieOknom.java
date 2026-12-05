@@ -3,14 +3,13 @@ package rapira.lexika;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.charset.CharacterCodingException;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import java.util.function.ToIntFunction;
 
 import javafx.application.Platform;
@@ -18,6 +17,7 @@ import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
+import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -32,23 +32,35 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.VBox;
+import javafx.scene.layout.HBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
 import rapira.sintaksis.LrRazbor;
+import rapira.sintaksis.LrTrassa;
 
 public final class UpravlenieOknom {
     @FXML private Button otkryt;
     @FXML private Button sohranitFayl;
-    @FXML private Button proveritKod;
+    @FXML private Button proveritLeksiku;
+    @FXML private Button proveritSintaksis;
     @FXML private Button hodRazbora;
     @FXML private ListView<Path> gotovyeTesty;
-    @FXML private Label netTestov;
+    @FXML private ListView<Path> granichnyeTesty;
+    @FXML private ListView<Path> oshibkiLeksiki;
+    @FXML private ListView<Path> oshibkiGrammatiki;
     @FXML private TextArea ishodnyyKod;
     @FXML private SplitPane rezultaty;
     @FXML private VBox panelKoda;
     @FXML private Label fayl;
     @FXML private Label sostoyanie;
+    @FXML private HBox panelItoga;
+    @FXML private Label uspeshnayaProverka;
+    @FXML private VBox panelDiagnostiki;
+    @FXML private Label tipOshibki;
+    @FXML private Button mestoOshibki;
+    @FXML private Label opisanieOshibki;
+    @FXML private Label ozhidanie;
     @FXML private TableView<Leksema> leksemy;
     @FXML private TableColumn<Leksema, Number> stroka;
     @FXML private TableColumn<Leksema, Number> stolbec;
@@ -65,17 +77,34 @@ public final class UpravlenieOknom {
     @FXML private TableColumn<TablicyRazbora.Konstanta, Number> povtoryKonstanty;
 
     private final LrRazbor lrRazbor = new LrRazbor();
-    private TablicyRazbora vhodDlyaTrassy;
+    private TablicyRazbora rezultatLeksiki;
     private Stage oknoTrassy;
-    private boolean rezultatyAktualny;
+    private boolean sintaksisProveren;
     private String rezultatProverki;
+    private DiagnostikaRazbora diagnostikaRazbora;
     private boolean zanyato;
-    private Path otkrytyyFayl;
+    private IshodnyyFayl otkrytyyFayl;
     private String sohranennyyKod;
+    private String zagruzhennyyKod;
+    private List<ListView<Path>> spiskiTestov;
 
     @FXML
     private void initialize() {
         hodRazbora.managedProperty().bind(hodRazbora.visibleProperty());
+        proveritLeksiku.managedProperty().bind(proveritLeksiku.visibleProperty());
+        rezultaty.managedProperty().bind(rezultaty.visibleProperty());
+        panelDiagnostiki.managedProperty().bind(panelDiagnostiki.visibleProperty());
+        uspeshnayaProverka.managedProperty().bind(uspeshnayaProverka.visibleProperty());
+        sostoyanie.visibleProperty().bind(sostoyanie.textProperty().isNotEmpty());
+        sostoyanie.managedProperty().bind(sostoyanie.visibleProperty());
+        sostoyanie.textProperty().addListener((svoystvo, staryyTekst, novyyTekst) -> uspeshnayaProverka.setVisible(false));
+        panelDiagnostiki.visibleProperty().addListener((svoystvo, byloVidno, vidno) ->
+                panelItoga.pseudoClassStateChanged(PseudoClass.getPseudoClass("analysis-error"), vidno));
+        uspeshnayaProverka.visibleProperty().addListener((svoystvo, byloVidno, vidno) ->
+                panelItoga.pseudoClassStateChanged(PseudoClass.getPseudoClass("analysis-success"), vidno));
+        ozhidanie.visibleProperty().bind(ozhidanie.textProperty().isNotEmpty());
+        ozhidanie.managedProperty().bind(ozhidanie.visibleProperty());
+        mestoOshibki.disableProperty().bind(otkryt.disableProperty());
         chislovoyStolbec(stroka, Leksema::stroka);
         chislovoyStolbec(stolbec, Leksema::stolbec);
         terminal.setCellValueFactory(kletka -> new ReadOnlyStringWrapper(kletka.getValue().vid().terminal()));
@@ -87,7 +116,25 @@ public final class UpravlenieOknom {
         chislovoyStolbec(znachenie, TablicyRazbora.Konstanta::znachenie);
         zapisKonstanty.setCellValueFactory(kletka -> new ReadOnlyStringWrapper(kletka.getValue().pervaya().tekst()));
         chislovoyStolbec(povtoryKonstanty, TablicyRazbora.Konstanta::vhozhdeniya);
-        gotovyeTesty.setCellFactory(spisok -> new ListCell<>() {
+        Path papkaTestov = Path.of("primery").toAbsolutePath().normalize();
+        spiskiTestov = List.of(gotovyeTesty, granichnyeTesty, oshibkiLeksiki, oshibkiGrammatiki);
+        nastroitSpisokTestov(gotovyeTesty, papkaTestov);
+        nastroitSpisokTestov(granichnyeTesty, papkaTestov.resolve("granicy"));
+        nastroitSpisokTestov(oshibkiLeksiki, papkaTestov.resolve("oshibki/leksika"));
+        nastroitSpisokTestov(oshibkiGrammatiki, papkaTestov.resolve("oshibki/grammatika"));
+        ishodnyyKod.textProperty().addListener((svoystvo, staryyKod, novyyKod) -> {
+            zagruzhennyyKod = null;
+            obnovitKnopkuSohraneniya();
+            if (rezultatLeksiki != null) {
+                ochistitTablicy();
+                obnovitKnopkiAnaliza();
+                sostoyanie.setText("Исходный код изменён. Повторите лексическую проверку.");
+            }
+        });
+    }
+
+    private void nastroitSpisokTestov(ListView<Path> testy, Path papka) {
+        testy.setCellFactory(spisok -> new ListCell<>() {
             private final Tooltip podskazka = new Tooltip();
 
             @Override
@@ -99,17 +146,10 @@ public final class UpravlenieOknom {
                 setTooltip(imyaFayla == null ? null : podskazka);
             }
         });
-        ishodnyyKod.textProperty().addListener((svoystvo, staryyKod, novyyKod) -> {
-            obnovitKnopkuSohraneniya();
-            if (rezultatyAktualny) {
-                ochistitTablicy();
-                sostoyanie.setText("Код изменён. Нажмите «Проверить код».");
-            }
-        });
-        obnovitGotovyeTesty();
-        gotovyeTesty.getSelectionModel().selectedItemProperty().addListener((svoystvo, staryy, put) -> {
-            if (!zanyato && put != null && !put.equals(otkrytyyFayl)) {
-                razobratFayl(put);
+        zagruzitTesty(testy, papka);
+        testy.getSelectionModel().selectedItemProperty().addListener((svoystvo, staryy, put) -> {
+            if (!zanyato && put != null && (otkrytyyFayl == null || !put.equals(otkrytyyFayl.put()))) {
+                zagruzitFayl(put);
             }
         });
     }
@@ -118,32 +158,41 @@ public final class UpravlenieOknom {
         stolbec.setCellValueFactory(kletka -> new ReadOnlyIntegerWrapper(znachenie.applyAsInt(kletka.getValue())));
     }
 
-    private void obnovitGotovyeTesty() {
-        try (var fayly = Files.list(Path.of("primery"))) {
-            gotovyeTesty.getItems().setAll(fayly.filter(Files::isRegularFile)
+    private static void zagruzitTesty(ListView<Path> testy, Path papka) {
+        try (var fayly = Files.list(papka)) {
+            testy.getItems().setAll(fayly.filter(Files::isRegularFile)
                     .filter(put -> put.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".rap"))
                     .sorted()
                     .toList());
         } catch (IOException | UncheckedIOException e) {
-            netTestov.setText("Папка primery недоступна");
+            Label nedostupno = new Label("Не удалось загрузить тесты");
+            nedostupno.setWrapText(true);
+            testy.setPlaceholder(nedostupno);
         }
     }
 
     @FXML
     private void otkrytFayl() {
         FileChooser vybor = new FileChooser();
-        vybor.setTitle("Открыть исходный файл");
+        vybor.setTitle("Открытие исходного файла");
         vybor.getExtensionFilters().addAll(
-                new FileChooser.ExtensionFilter("Рапира и текстовые файлы", "*.rap", "*.txt"),
+                new FileChooser.ExtensionFilter("Исходный код Рапиры", "*.rap", "*.txt"),
                 new FileChooser.ExtensionFilter("Все файлы", "*.*"));
         File vybrannyy = vybor.showOpenDialog(otkryt.getScene().getWindow());
         if (vybrannyy != null) {
-            razobratFayl(vybrannyy.toPath());
+            zagruzitFayl(vybrannyy.toPath());
         }
     }
 
-    void razobratFayl(Path put) {
-        peredSmenoyFayla(() -> zapustitAnaliz(() -> PotokLeksem.prochitatFayl(put), put));
+    void zagruzitFayl(Path put) {
+        Path polnyyPut = put.toAbsolutePath().normalize();
+        peredSmenoyFayla(() -> vypolnitVFone("Открытие файла…", () -> IshodnyyFayl.otkryt(polnyyPut),
+                this::pokazatFayl, oshibka -> {
+                    obnovitVyborTesta();
+                    sostoyanie.setText(oshibka instanceof CharacterCodingException
+                            ? "Не удалось прочитать файл. Сохраните исходный код в UTF-8 и откройте его снова."
+                            : "Не удалось открыть файл. " + oshibka.getMessage());
+                }));
     }
 
     void zakrytOkno() {
@@ -162,7 +211,7 @@ public final class UpravlenieOknom {
         ButtonType sohranit = new ButtonType("Сохранить", ButtonBar.ButtonData.YES);
         ButtonType propustit = new ButtonType("Не сохранять", ButtonBar.ButtonData.NO);
         Alert dialog = new Alert(Alert.AlertType.CONFIRMATION,
-                "Сохранить изменения в «" + otkrytyyFayl.getFileName() + "»?",
+                "Сохранить изменения в файле «" + otkrytyyFayl.put().getFileName() + "»?",
                 sohranit, propustit, ButtonType.CANCEL);
         dialog.setTitle("Несохранённые изменения");
         dialog.setHeaderText(null);
@@ -179,9 +228,17 @@ public final class UpravlenieOknom {
     }
 
     @FXML
-    private void proveritKod() {
-        String kod = ishodnyyKod.getText();
-        zapustitAnaliz(() -> kod, null);
+    private void proveritLeksiku() {
+        String kod = zagruzhennyyKod == null ? ishodnyyKod.getText() : zagruzhennyyKod;
+        vypolnitVFone("Проверка лексики…", () -> TablicyRazbora.sobrat(new PotokLeksem(kod)),
+                this::pokazatLeksiku, oshibka -> sostoyanie.setText("Ошибка проверки лексики: " + oshibka.getMessage()));
+    }
+
+    @FXML
+    private void proveritSintaksis() {
+        TablicyRazbora vhod = rezultatLeksiki;
+        vypolnitVFone("Проверка синтаксиса…", () -> lrRazbor.razobrat(vhod.leksemy(), vhod.konecVvoda()),
+                this::pokazatSintaksis, oshibka -> sostoyanie.setText("Ошибка проверки синтаксиса: " + oshibka.getMessage()));
     }
 
     @FXML
@@ -190,22 +247,24 @@ public final class UpravlenieOknom {
     }
 
     private void sohranitFayl(Runnable posleSohraneniya) {
-        Path put = otkrytyyFayl;
+        IshodnyyFayl fayl = otkrytyyFayl;
         String kod = ishodnyyKod.getText();
-        String diagnostika = rezultatyAktualny ? rezultatProverki : "Нажмите «Проверить код».";
+        String diagnostika = rezultatLeksiki == null ? "Проверьте лексику." : rezultatProverki;
         ustanovitZanyatost(true);
         sostoyanie.setText("Сохранение файла…");
 
-        Task<Void> sohranenie = new Task<>() {
+        Task<IshodnyyFayl> sohranenie = new Task<>() {
             @Override
-            protected Void call() throws IOException {
-                zapisatFayl(put, kod);
-                return null;
+            protected IshodnyyFayl call() throws IOException {
+                return fayl.sohranit(kod);
             }
         };
         sohranenie.setOnSucceeded(sobytie -> {
+            otkrytyyFayl = sohranenie.getValue();
             sohranennyyKod = kod;
-            sostoyanie.setText("Сохранено: " + put.getFileName() + " · " + diagnostika);
+            sostoyanie.setText("Сохранено: " + fayl.put().getFileName()
+                    + (diagnostika.isEmpty() ? "" : " · " + diagnostika));
+            uspeshnayaProverka.setVisible(sintaksisProveren && diagnostikaRazbora == null);
             ustanovitZanyatost(false);
             if (posleSohraneniya != null) {
                 posleSohraneniya.run();
@@ -219,81 +278,73 @@ public final class UpravlenieOknom {
         zapustitVFone(sohranenie);
     }
 
-    private static void zapisatFayl(Path put, String kod) throws IOException {
-        Path fayl = put.toRealPath();
-        Path vremennyy = Files.createTempFile(fayl.getParent(), ".rapira-", ".tmp");
-        try {
-            Files.writeString(vremennyy, kod);
-            try {
-                Files.move(vremennyy, fayl, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(vremennyy, fayl, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(vremennyy);
-        }
-    }
-
-    private void zapustitAnaliz(Callable<String> ishodnik, Path novyyFayl) {
-        boolean otkrytieFayla = novyyFayl != null;
+    private <T> void vypolnitVFone(String status, Callable<T> deystvie, Consumer<T> gotov,
+                                  Consumer<Throwable> priOshibke) {
         ustanovitZanyatost(true);
-        sostoyanie.setText(otkrytieFayla ? "Открытие файла…" : "Проверка кода…");
+        sostoyanie.setText(status);
 
-        Task<RezultatFayla> analiz = new Task<>() {
+        Task<T> zadacha = new Task<>() {
             @Override
-            protected RezultatFayla call() throws Exception {
-                String kod = ishodnik.call();
-                TablicyRazbora tablicy = TablicyRazbora.sobrat(new PotokLeksem(kod));
-                LrRazbor.Oshibka oshibka = tablicy.konecVvoda() == null
-                        ? null : lrRazbor.razobrat(tablicy.leksemy(), tablicy.konecVvoda());
-                return new RezultatFayla(kod, tablicy, oshibka);
+            protected T call() throws Exception {
+                return deystvie.call();
             }
         };
-        analiz.setOnSucceeded(sobytie -> {
-            RezultatFayla rezultatFayla = analiz.getValue();
-            if (otkrytieFayla) {
-                rezultatyAktualny = false;
-                // TextArea отображает LF. Сохраняем границы строк из файлов с CR и CRLF.
-                ishodnyyKod.setText(rezultatFayla.kod().replace("\r\n", "\n").replace('\r', '\n'));
-                otkrytyyFayl = novyyFayl;
-                fayl.setText(novyyFayl.getFileName().toString());
-                obnovitVyborTesta();
-                sohranennyyKod = ishodnyyKod.getText();
-                ishodnyyKod.positionCaret(0);
-                if (!rezultaty.getItems().contains(panelKoda)) {
-                    rezultaty.getItems().add(0, panelKoda);
-                    rezultaty.setDividerPositions(0.36);
-                }
-            }
-            zakrytTrassu();
-            TablicyRazbora rezultat = rezultatFayla.tablicy();
-            vhodDlyaTrassy = rezultat.konecVvoda() == null ? null : rezultat;
-            leksemy.setItems(FXCollections.observableList(rezultat.leksemy()));
-            identifikatory.setItems(FXCollections.observableArrayList(rezultat.identifikatory()));
-            konstanty.setItems(FXCollections.observableArrayList(rezultat.konstanty()));
-            rezultatProverki = rezultat.oshibka() == null
-                    ? "Лексем: " + rezultat.leksemy().size()
-                            + " · Идентификаторов: " + rezultat.identifikatory().size()
-                            + " · Констант: " + rezultat.konstanty().size()
-                            + " · Синтаксис: ошибок нет"
-                    : rezultat.oshibka();
-            if (rezultatFayla.oshibkaSintaksisa() != null) {
-                rezultatProverki = rezultatFayla.oshibkaSintaksisa().soobshchenie();
-            }
-            sostoyanie.setText(rezultatProverki);
-            rezultatyAktualny = true;
+        zadacha.setOnSucceeded(sobytie -> {
+            gotov.accept(zadacha.getValue());
             ustanovitZanyatost(false);
         });
-        analiz.setOnFailed(sobytie -> {
-            if (otkrytieFayla) {
-                obnovitVyborTesta();
-            }
-            String prichina = otkrytieFayla ? "Ошибка открытия файла: " : "Ошибка проверки кода: ";
-            sostoyanie.setText(prichina + analiz.getException().getMessage());
+        zadacha.setOnFailed(sobytie -> {
+            priOshibke.accept(zadacha.getException());
             ustanovitZanyatost(false);
         });
+        zapustitVFone(zadacha);
+    }
 
-        zapustitVFone(analiz);
+    private void pokazatFayl(IshodnyyFayl.Prochitannyy prochitannyy) {
+        ochistitTablicy();
+        String kod = prochitannyy.kod().replace("\r\n", "\n").replace('\r', '\n');
+        ishodnyyKod.setText(kod);
+        sohranennyyKod = ishodnyyKod.getText();
+        // Лексер должен увидеть символы, которые JavaFX удаляет из поля редактора.
+        zagruzhennyyKod = kod.equals(sohranennyyKod) ? null : kod;
+        otkrytyyFayl = prochitannyy.fayl();
+        fayl.setText(otkrytyyFayl.put().getFileName().toString());
+        obnovitVyborTesta();
+        ishodnyyKod.positionCaret(0);
+        if (!rezultaty.getItems().contains(panelKoda)) {
+            rezultaty.getItems().add(0, panelKoda);
+            rezultaty.setDividerPositions(0.36);
+        }
+        sostoyanie.setText("Начните с лексической проверки.");
+        rezultaty.setVisible(true);
+    }
+
+    private void pokazatLeksiku(TablicyRazbora rezultat) {
+        rezultatLeksiki = rezultat;
+        leksemy.setItems(FXCollections.observableList(rezultat.leksemy()));
+        identifikatory.setItems(FXCollections.observableArrayList(rezultat.identifikatory()));
+        konstanty.setItems(FXCollections.observableArrayList(rezultat.konstanty()));
+        if (rezultat.oshibka() == null) {
+            skrytDiagnostiku();
+            rezultatProverki = "Лексических ошибок нет. Можно проверить синтаксис.";
+        } else {
+            pokazatDiagnostiku(DiagnostikaRazbora.izLeksiki(rezultat.oshibka()));
+            rezultatProverki = "";
+        }
+        pokazatItogProverki();
+    }
+
+    private void pokazatSintaksis(LrRazbor.Oshibka oshibka) {
+        sintaksisProveren = true;
+        if (oshibka == null) {
+            rezultatProverki = "Лексем: " + rezultatLeksiki.leksemy().size()
+                    + " · Идентификаторов: " + rezultatLeksiki.identifikatory().size()
+                    + " · Констант: " + rezultatLeksiki.konstanty().size();
+        } else {
+            pokazatDiagnostiku(DiagnostikaRazbora.izSintaksisa(oshibka));
+            rezultatProverki = "";
+        }
+        pokazatItogProverki();
     }
 
     private static void zapustitVFone(Task<?> zadacha) {
@@ -302,10 +353,41 @@ public final class UpravlenieOknom {
         potok.start();
     }
 
+    private void pokazatDiagnostiku(DiagnostikaRazbora diagnostika) {
+        diagnostikaRazbora = diagnostika;
+        tipOshibki.setText(diagnostika.zagolovok());
+        mestoOshibki.setText("Строка %d, столбец %d →".formatted(diagnostika.stroka(), diagnostika.stolbec()));
+        opisanieOshibki.setText(diagnostika.soobshchenie());
+        ozhidanie.setText(diagnostika.ozhidanie());
+        panelDiagnostiki.setVisible(true);
+    }
+
+    @FXML
+    private void pereytiKOshibke() {
+        var stroki = ishodnyyKod.getParagraphs();
+        int indeksStroki = diagnostikaRazbora.stroka() - 1;
+        int poziciya = 0;
+        for (int i = 0; i < indeksStroki; i++) {
+            poziciya += stroki.get(i).length() + 1;
+        }
+        ishodnyyKod.positionCaret(poziciya + diagnostikaRazbora.stolbec() - 1);
+        ishodnyyKod.requestFocus();
+    }
+
+    private void skrytDiagnostiku() {
+        diagnostikaRazbora = null;
+        panelDiagnostiki.setVisible(false);
+    }
+
+    private void pokazatItogProverki() {
+        sostoyanie.setText(rezultatProverki);
+        uspeshnayaProverka.setVisible(sintaksisProveren && diagnostikaRazbora == null);
+    }
+
     private void ochistitTablicy() {
-        rezultatyAktualny = false;
-        vhodDlyaTrassy = null;
-        obnovitKnopkuTrassy();
+        rezultatLeksiki = null;
+        sintaksisProveren = false;
+        skrytDiagnostiku();
         zakrytTrassu();
         leksemy.setItems(FXCollections.observableArrayList());
         identifikatory.setItems(FXCollections.observableArrayList());
@@ -314,17 +396,20 @@ public final class UpravlenieOknom {
 
     private void ustanovitZanyatost(boolean zanyato) {
         this.zanyato = zanyato;
-        obnovitKnopkuTrassy();
+        obnovitKnopkiAnaliza();
         obnovitKnopkuSohraneniya();
-        proveritKod.setDisable(zanyato);
         ishodnyyKod.setEditable(!zanyato);
-        gotovyeTesty.setDisable(zanyato);
+        spiskiTestov.forEach(testy -> testy.setDisable(zanyato));
         otkryt.setDisable(zanyato);
     }
 
     private void obnovitVyborTesta() {
-        var vybor = gotovyeTesty.getSelectionModel();
-        int indeks = gotovyeTesty.getItems().indexOf(otkrytyyFayl);
+        spiskiTestov.forEach(this::obnovitVyborTesta);
+    }
+
+    private void obnovitVyborTesta(ListView<Path> testy) {
+        var vybor = testy.getSelectionModel();
+        int indeks = otkrytyyFayl == null ? -1 : testy.getItems().indexOf(otkrytyyFayl.put());
         if (indeks >= 0) {
             vybor.select(indeks);
         } else {
@@ -347,19 +432,19 @@ public final class UpravlenieOknom {
             return;
         }
 
-        TablicyRazbora vhod = vhodDlyaTrassy;
+        TablicyRazbora vhod = rezultatLeksiki;
         ustanovitZanyatost(true);
         sostoyanie.setText("Построение хода LR-разбора…");
-        Task<List<LrRazbor.Shag>> zadacha = new Task<>() {
+        Task<LrTrassa> zadacha = new Task<>() {
             @Override
-            protected List<LrRazbor.Shag> call() {
-                List<LrRazbor.Shag> shagi = new ArrayList<>();
-                lrRazbor.razobrat(vhod.leksemy(), vhod.konecVvoda(), shagi::add);
-                return shagi;
+            protected LrTrassa call() {
+                LrTrassa trassa = new LrTrassa();
+                lrRazbor.razobrat(vhod.leksemy(), vhod.konecVvoda(), trassa);
+                return trassa;
             }
         };
         zadacha.setOnSucceeded(sobytie -> {
-            sostoyanie.setText(rezultatProverki);
+            pokazatItogProverki();
             try {
                 oknoTrassy = OknoTrassy.sozdat(otkryt.getScene().getWindow(), zadacha.getValue());
                 oknoTrassy.setOnHidden(skrytie -> oknoTrassy = null);
@@ -376,8 +461,12 @@ public final class UpravlenieOknom {
         zapustitVFone(zadacha);
     }
 
-    private void obnovitKnopkuTrassy() {
-        hodRazbora.setVisible(vhodDlyaTrassy != null);
+    private void obnovitKnopkiAnaliza() {
+        boolean leksikaProydena = rezultatLeksiki != null && rezultatLeksiki.konecVvoda() != null;
+        proveritLeksiku.setVisible(!leksikaProydena);
+        proveritLeksiku.setDisable(zanyato || otkrytyyFayl == null);
+        proveritSintaksis.setDisable(zanyato || !leksikaProydena || sintaksisProveren);
+        hodRazbora.setVisible(sintaksisProveren);
         hodRazbora.setDisable(zanyato);
     }
 
@@ -387,6 +476,4 @@ public final class UpravlenieOknom {
         }
     }
 
-    private record RezultatFayla(String kod, TablicyRazbora tablicy, LrRazbor.Oshibka oshibkaSintaksisa) {
-    }
 }

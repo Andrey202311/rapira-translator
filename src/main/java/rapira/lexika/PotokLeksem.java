@@ -140,8 +140,14 @@ public final class PotokLeksem {
             case '(' -> LEVAYA_SKOBKA;
             case ')' -> PRAVAYA_SKOBKA;
             case '>' -> throw new OshibkaLeksiki(stroka, stolbec, "знак «>» допустим только в «->»");
-            default -> throw new OshibkaLeksiki(stroka, stolbec,
-                    "недопустимый символ U+%04X".formatted(tekst.codePointAt(poziciya)));
+            default -> {
+                int kod = tekst.codePointAt(poziciya);
+                String unicode = "U+%04X".formatted(kod);
+                String znakVSoobshchenii = Character.isISOControl(kod) || Character.isSpaceChar(kod)
+                        || Character.getType(kod) == Character.FORMAT
+                        ? unicode : "«" + Character.toString(kod) + "» (" + unicode + ")";
+                throw new OshibkaLeksiki(stroka, stolbec, "недопустимый символ " + znakVSoobshchenii);
+            }
         };
         poziciya++;
         return vid;

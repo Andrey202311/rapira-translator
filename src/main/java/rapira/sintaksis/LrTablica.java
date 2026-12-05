@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,12 +20,14 @@ final class LrTablica {
     private final int[][] sdvigi = new int[CHISLO_SOSTOYANIY][CHISLO_TERMINALOV];
     private final int[][] perehody;
     private final Pravilo[][] svertki = new Pravilo[CHISLO_SOSTOYANIY][CHISLO_TERMINALOV];
+    private final Map<String, Pravilo> pravila;
     private int dopusk = NET_PEREHODA;
 
     record Pravilo(String nomer, String tekst, int neterminal, int dlina) {
     }
 
-    private LrTablica(int neterminaly) {
+    private LrTablica(int neterminaly, Map<String, Pravilo> pravila) {
+        this.pravila = Collections.unmodifiableMap(new LinkedHashMap<>(pravila));
         perehody = new int[CHISLO_SOSTOYANIY][neterminaly];
         for (int sostoyanie = 0; sostoyanie < CHISLO_SOSTOYANIY; sostoyanie++) {
             Arrays.fill(sdvigi[sostoyanie], NET_PEREHODA);
@@ -34,7 +38,7 @@ final class LrTablica {
     static LrTablica zagruzit() {
         Map<String, Integer> neterminaly = new LinkedHashMap<>();
         Map<String, Pravilo> pravila = prochitatPravila(neterminaly);
-        LrTablica tablica = new LrTablica(neterminaly.size());
+        LrTablica tablica = new LrTablica(neterminaly.size(), pravila);
         Map<String, VidLeksemy> terminaly = new LinkedHashMap<>();
         for (VidLeksemy vid : VidLeksemy.values()) {
             terminaly.put(vid.terminal(), vid);
@@ -133,6 +137,14 @@ final class LrTablica {
 
     Pravilo svertka(int sostoyanie, VidLeksemy vid) {
         return svertki[sostoyanie][vid.ordinal()];
+    }
+
+    String tekstPravila(String nomer) {
+        return pravila.get(nomer).tekst();
+    }
+
+    Collection<Pravilo> pravila() {
+        return pravila.values();
     }
 
     boolean dopusk(int sostoyanie, Pravilo pravilo) {
