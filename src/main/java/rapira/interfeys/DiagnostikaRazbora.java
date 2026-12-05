@@ -1,8 +1,13 @@
-package rapira.lexika;
+package rapira.interfeys;
+
+import rapira.lexika.OshibkaLeksiki;
+import rapira.lexika.Leksema;
+import rapira.lexika.VidLeksemy;
 
 import java.util.stream.Collectors;
 
 import rapira.sintaksis.LrRazbor;
+import rapira.semantika.SemanticheskiyAnaliz;
 
 record DiagnostikaRazbora(String zagolovok, int stroka, int stolbec, String soobshchenie, String ozhidanie) {
     static DiagnostikaRazbora izLeksiki(OshibkaLeksiki oshibka) {
@@ -26,6 +31,11 @@ record DiagnostikaRazbora(String zagolovok, int stroka, int stolbec, String soob
                 .collect(Collectors.joining(", "));
         return new DiagnostikaRazbora("Синтаксическая ошибка", naydeno.stroka(), naydeno.stolbec(),
                 soobshchenie, ozhidanie.isEmpty() ? "" : "Ожидалось: " + ozhidanie + ".");
+    }
+
+    static DiagnostikaRazbora izSemantiki(SemanticheskiyAnaliz.Oshibka oshibka) {
+        return new DiagnostikaRazbora("Семантическая ошибка · " + oshibka.deystvie(),
+                oshibka.mesto().stroka(), oshibka.mesto().stolbec(), oshibka.soobshchenie(), "");
     }
 
     private static String nazvanieTokena(VidLeksemy vid) {

@@ -13,7 +13,7 @@
 <?import javafx.scene.layout.VBox?>
 
 <BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="rapira.lexika.UpravlenieOknom"
+            fx:controller="rapira.interfeys.UpravlenieOknom"
             prefWidth="1120" prefHeight="650" stylesheets="@rapira.css">
     <top>
         <HBox alignment="CENTER_LEFT" spacing="18" styleClass="top-bar">
@@ -26,32 +26,39 @@
         </HBox>
     </top>
     <left>
-        <VBox prefWidth="222" minWidth="222" spacing="5" styleClass="example-sidebar">
+        <VBox prefWidth="222" minWidth="222" spacing="3" styleClass="example-sidebar">
             <Label text="Готовые тесты" styleClass="sidebar-title"/>
             <Label text="Корректные" styleClass="sidebar-section"/>
-            <ListView fx:id="gotovyeTesty" fixedCellSize="26" minHeight="32" prefHeight="184" VBox.vgrow="ALWAYS"
+            <ListView fx:id="gotovyeTesty" fixedCellSize="26" minHeight="28" prefHeight="184" VBox.vgrow="ALWAYS"
                       accessibleText="Корректные тесты" styleClass="example-list">
                 <placeholder>
                     <Label text="Нет тестов"/>
                 </placeholder>
             </ListView>
             <Label text="Граничные" styleClass="sidebar-section"/>
-            <ListView fx:id="granichnyeTesty" fixedCellSize="26" minHeight="32" prefHeight="80" VBox.vgrow="ALWAYS"
+            <ListView fx:id="granichnyeTesty" fixedCellSize="26" minHeight="28" prefHeight="80" VBox.vgrow="ALWAYS"
                       accessibleText="Граничные тесты" styleClass="example-list">
                 <placeholder>
                     <Label text="Нет тестов"/>
                 </placeholder>
             </ListView>
             <Label text="Ошибки лексики" styleClass="sidebar-section"/>
-            <ListView fx:id="oshibkiLeksiki" fixedCellSize="26" minHeight="32" prefHeight="54" VBox.vgrow="ALWAYS"
+            <ListView fx:id="oshibkiLeksiki" fixedCellSize="26" minHeight="28" prefHeight="54" VBox.vgrow="ALWAYS"
                       accessibleText="Ошибки лексики" styleClass="example-list">
                 <placeholder>
                     <Label text="Нет тестов"/>
                 </placeholder>
             </ListView>
             <Label text="Ошибки грамматики" styleClass="sidebar-section"/>
-            <ListView fx:id="oshibkiGrammatiki" fixedCellSize="26" minHeight="32" prefHeight="54" VBox.vgrow="ALWAYS"
+            <ListView fx:id="oshibkiGrammatiki" fixedCellSize="26" minHeight="28" prefHeight="54" VBox.vgrow="ALWAYS"
                       accessibleText="Ошибки грамматики" styleClass="example-list">
+                <placeholder>
+                    <Label text="Нет тестов"/>
+                </placeholder>
+            </ListView>
+            <Label text="Семантика" styleClass="sidebar-section"/>
+            <ListView fx:id="testySemantiki" fixedCellSize="26" minHeight="28" prefHeight="132" VBox.vgrow="ALWAYS"
+                      accessibleText="Тесты семантики" styleClass="example-list">
                 <placeholder>
                     <Label text="Нет тестов"/>
                 </placeholder>
@@ -66,6 +73,8 @@
                         disable="true" styleClass="open-file, analysis-action"/>
                 <Button fx:id="proveritSintaksis" text="Проверить синтаксис" onAction="#proveritSintaksis"
                         disable="true" styleClass="open-file, analysis-action"/>
+                <Button fx:id="proveritSemantiku" text="Проверить семантику" onAction="#proveritSemantiku"
+                        visible="false" managed="false" disable="true" styleClass="open-file, analysis-action"/>
             </FlowPane>
             <TextArea fx:id="ishodnyyKod" wrapText="false"
                       VBox.vgrow="ALWAYS"

@@ -1,4 +1,4 @@
-package rapira.lexika;
+package rapira.interfeys;
 
 import java.io.IOException;
 import java.io.OutputStream;

@@ -7,12 +7,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory,
+public record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory,
                      List<Konstanta> konstanty, Leksema konecVvoda, OshibkaLeksiki oshibka) {
-    record Imya(Leksema pervoe, int vhozhdeniya) {
+    public record Imya(Leksema pervoe, int vhozhdeniya) {
     }
 
-    record Konstanta(int znachenie, Leksema pervaya, int vhozhdeniya) {
+    public record Konstanta(int znachenie, Leksema pervaya, int vhozhdeniya) {
     }
 
     private static final class Schetchik {
@@ -24,7 +24,7 @@ record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory,
         }
     }
 
-    static TablicyRazbora sobrat(PotokLeksem potok) {
+    public static TablicyRazbora sobrat(PotokLeksem potok) {
         List<Leksema> leksemy = new ArrayList<>();
         Map<String, Schetchik> imena = new LinkedHashMap<>();
         Map<Integer, Schetchik> chisla = new LinkedHashMap<>();

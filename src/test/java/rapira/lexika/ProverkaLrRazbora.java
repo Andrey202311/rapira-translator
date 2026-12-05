@@ -51,6 +51,8 @@ public final class ProverkaLrRazbora {
         var dlinnyy = TablicyRazbora.sobrat(new PotokLeksem(
                 "ИМЕНА a; " + "2 ** ".repeat(20_000) + "3 -> a; " + "1 -> a; ".repeat(30_000) + "КНЦ;"));
         require(PARSER.razobrat(dlinnyy.leksemy(), dlinnyy.konecVvoda()) == null, "Длинный вход не разобран");
+        require(PARSER.postroitDerevo(dlinnyy.leksemy(), dlinnyy.konecVvoda()).programma().operatory().size() == 30_001,
+                "Потеряны операторы длинной программы");
         System.out.println("LR: 30 правил, пустая ветвь, степень, диагностика и длинный вход проверены.");
     }
 
@@ -62,6 +64,7 @@ public final class ProverkaLrRazbora {
         require(oshibka == null, oshibka == null ? "" : oshibka.soobshchenie());
         require(shagi.get(0).sostoyanie() == 0 && shagi.get(0).perehod() == 3, "Неверный начальный сдвиг");
         require(shagi.get(shagi.size() - 1).deystvie() == Deystvie.DOPUSK, "Нет допуска");
+        require(PARSER.postroitDerevo(vhod.leksemy(), vhod.konecVvoda()).programma() != null, "Дерево не построено");
         return shagi;
     }
 
@@ -72,6 +75,8 @@ public final class ProverkaLrRazbora {
         require(oshibka != null, "Ожидалась ошибка: " + kod);
         require(oshibka.naydeno().stroka() == stroka && oshibka.naydeno().stolbec() == stolbec
                         && oshibka.ozhidalos().contains(ozhidanie), oshibka.soobshchenie());
+        var rezultat = PARSER.postroitDerevo(vhod.leksemy(), vhod.konecVvoda());
+        require(rezultat.programma() == null && oshibka.equals(rezultat.oshibka()), "Режим построения дерева изменил диагностику");
     }
 
     private static void require(boolean uslovie, String soobshchenie) {

@@ -4,7 +4,7 @@
 <?import javafx.scene.control.TableView?>
 
 <TableView xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
-           fx:controller="rapira.lexika.OknoPravil" fx:id="pravila" prefWidth="575" prefHeight="490"
+           fx:controller="rapira.interfeys.OknoPravil" fx:id="pravila" prefWidth="575" prefHeight="490"
            accessibleText="Правила грамматики" stylesheets="@rapira.css" styleClass="grammar-table">
     <columnResizePolicy>
         <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>

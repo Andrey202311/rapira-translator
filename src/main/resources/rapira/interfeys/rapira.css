@@ -55,7 +55,7 @@
 .example-sidebar {
     -fx-background-color: #e8f2fc;
     -fx-border-color: transparent -rapira-line transparent transparent;
-    -fx-padding: 12 10 8 11;
+    -fx-padding: 10 10 6 11;
 }
 .sidebar-title {
     -fx-font-size: 15px;

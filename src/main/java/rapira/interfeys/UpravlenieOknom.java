@@ -1,4 +1,8 @@
-package rapira.lexika;
+package rapira.interfeys;
+
+import rapira.lexika.Leksema;
+import rapira.lexika.PotokLeksem;
+import rapira.lexika.TablicyRazbora;
 
 import java.io.File;
 import java.io.IOException;
@@ -38,17 +42,21 @@ import javafx.stage.Stage;
 
 import rapira.sintaksis.LrRazbor;
 import rapira.sintaksis.LrTrassa;
+import rapira.sintaksis.Derevo;
+import rapira.semantika.SemanticheskiyAnaliz;
 
 public final class UpravlenieOknom {
     @FXML private Button otkryt;
     @FXML private Button sohranitFayl;
     @FXML private Button proveritLeksiku;
     @FXML private Button proveritSintaksis;
+    @FXML private Button proveritSemantiku;
     @FXML private Button hodRazbora;
     @FXML private ListView<Path> gotovyeTesty;
     @FXML private ListView<Path> granichnyeTesty;
     @FXML private ListView<Path> oshibkiLeksiki;
     @FXML private ListView<Path> oshibkiGrammatiki;
+    @FXML private ListView<Path> testySemantiki;
     @FXML private TextArea ishodnyyKod;
     @FXML private SplitPane rezultaty;
     @FXML private VBox panelKoda;
@@ -77,9 +85,12 @@ public final class UpravlenieOknom {
     @FXML private TableColumn<TablicyRazbora.Konstanta, Number> povtoryKonstanty;
 
     private final LrRazbor lrRazbor = new LrRazbor();
+    private final SemanticheskiyAnaliz semanticheskiyAnaliz = new SemanticheskiyAnaliz();
     private TablicyRazbora rezultatLeksiki;
+    private Derevo.Programma derevo;
     private Stage oknoTrassy;
     private boolean sintaksisProveren;
+    private boolean semantikaProverena;
     private String rezultatProverki;
     private DiagnostikaRazbora diagnostikaRazbora;
     private boolean zanyato;
@@ -92,6 +103,7 @@ public final class UpravlenieOknom {
     private void initialize() {
         hodRazbora.managedProperty().bind(hodRazbora.visibleProperty());
         proveritLeksiku.managedProperty().bind(proveritLeksiku.visibleProperty());
+        proveritSemantiku.managedProperty().bind(proveritSemantiku.visibleProperty());
         rezultaty.managedProperty().bind(rezultaty.visibleProperty());
         panelDiagnostiki.managedProperty().bind(panelDiagnostiki.visibleProperty());
         uspeshnayaProverka.managedProperty().bind(uspeshnayaProverka.visibleProperty());
@@ -117,11 +129,12 @@ public final class UpravlenieOknom {
         zapisKonstanty.setCellValueFactory(kletka -> new ReadOnlyStringWrapper(kletka.getValue().pervaya().tekst()));
         chislovoyStolbec(povtoryKonstanty, TablicyRazbora.Konstanta::vhozhdeniya);
         Path papkaTestov = Path.of("primery").toAbsolutePath().normalize();
-        spiskiTestov = List.of(gotovyeTesty, granichnyeTesty, oshibkiLeksiki, oshibkiGrammatiki);
+        spiskiTestov = List.of(gotovyeTesty, granichnyeTesty, oshibkiLeksiki, oshibkiGrammatiki, testySemantiki);
         nastroitSpisokTestov(gotovyeTesty, papkaTestov);
         nastroitSpisokTestov(granichnyeTesty, papkaTestov.resolve("granicy"));
         nastroitSpisokTestov(oshibkiLeksiki, papkaTestov.resolve("oshibki/leksika"));
         nastroitSpisokTestov(oshibkiGrammatiki, papkaTestov.resolve("oshibki/grammatika"));
+        nastroitSpisokTestov(testySemantiki, papkaTestov.resolve("semantika"));
         ishodnyyKod.textProperty().addListener((svoystvo, staryyKod, novyyKod) -> {
             zagruzhennyyKod = null;
             obnovitKnopkuSohraneniya();
@@ -237,8 +250,15 @@ public final class UpravlenieOknom {
     @FXML
     private void proveritSintaksis() {
         TablicyRazbora vhod = rezultatLeksiki;
-        vypolnitVFone("Проверка синтаксиса…", () -> lrRazbor.razobrat(vhod.leksemy(), vhod.konecVvoda()),
+        vypolnitVFone("Проверка синтаксиса…", () -> lrRazbor.postroitDerevo(vhod.leksemy(), vhod.konecVvoda()),
                 this::pokazatSintaksis, oshibka -> sostoyanie.setText("Ошибка проверки синтаксиса: " + oshibka.getMessage()));
+    }
+
+    @FXML
+    private void proveritSemantiku() {
+        Derevo.Programma programma = derevo;
+        vypolnitVFone("Проверка семантики…", () -> semanticheskiyAnaliz.proverit(programma),
+                this::pokazatSemantiku, oshibka -> sostoyanie.setText("Ошибка проверки семантики: " + oshibka.getMessage()));
     }
 
     @FXML
@@ -264,7 +284,7 @@ public final class UpravlenieOknom {
             sohranennyyKod = kod;
             sostoyanie.setText("Сохранено: " + fayl.put().getFileName()
                     + (diagnostika.isEmpty() ? "" : " · " + diagnostika));
-            uspeshnayaProverka.setVisible(sintaksisProveren && diagnostikaRazbora == null);
+            pokazatZagolovokProverki();
             ustanovitZanyatost(false);
             if (posleSohraneniya != null) {
                 posleSohraneniya.run();
@@ -334,14 +354,26 @@ public final class UpravlenieOknom {
         pokazatItogProverki();
     }
 
-    private void pokazatSintaksis(LrRazbor.Oshibka oshibka) {
+    private void pokazatSintaksis(LrRazbor.Rezultat rezultat) {
         sintaksisProveren = true;
+        derevo = rezultat.programma();
+        if (rezultat.oshibka() == null) {
+            rezultatProverki = "Можно проверить семантику.";
+        } else {
+            pokazatDiagnostiku(DiagnostikaRazbora.izSintaksisa(rezultat.oshibka()));
+            rezultatProverki = "";
+        }
+        pokazatItogProverki();
+    }
+
+    private void pokazatSemantiku(SemanticheskiyAnaliz.Oshibka oshibka) {
+        semantikaProverena = true;
         if (oshibka == null) {
             rezultatProverki = "Лексем: " + rezultatLeksiki.leksemy().size()
                     + " · Идентификаторов: " + rezultatLeksiki.identifikatory().size()
                     + " · Констант: " + rezultatLeksiki.konstanty().size();
         } else {
-            pokazatDiagnostiku(DiagnostikaRazbora.izSintaksisa(oshibka));
+            pokazatDiagnostiku(DiagnostikaRazbora.izSemantiki(oshibka));
             rezultatProverki = "";
         }
         pokazatItogProverki();
@@ -381,12 +413,19 @@ public final class UpravlenieOknom {
 
     private void pokazatItogProverki() {
         sostoyanie.setText(rezultatProverki);
+        pokazatZagolovokProverki();
+    }
+
+    private void pokazatZagolovokProverki() {
+        uspeshnayaProverka.setText(semantikaProverena ? "Семантических ошибок нет" : "Синтаксических ошибок нет");
         uspeshnayaProverka.setVisible(sintaksisProveren && diagnostikaRazbora == null);
     }
 
     private void ochistitTablicy() {
         rezultatLeksiki = null;
+        derevo = null;
         sintaksisProveren = false;
+        semantikaProverena = false;
         skrytDiagnostiku();
         zakrytTrassu();
         leksemy.setItems(FXCollections.observableArrayList());
@@ -466,6 +505,8 @@ public final class UpravlenieOknom {
         proveritLeksiku.setVisible(!leksikaProydena);
         proveritLeksiku.setDisable(zanyato || otkrytyyFayl == null);
         proveritSintaksis.setDisable(zanyato || !leksikaProydena || sintaksisProveren);
+        proveritSemantiku.setVisible(derevo != null);
+        proveritSemantiku.setDisable(zanyato || derevo == null || semantikaProverena);
         hodRazbora.setVisible(sintaksisProveren);
         hodRazbora.setDisable(zanyato);
     }

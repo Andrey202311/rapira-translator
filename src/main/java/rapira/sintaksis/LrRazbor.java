@@ -62,6 +62,20 @@ public final class LrRazbor {
     }
 
     public Oshibka razobrat(List<Leksema> leksemy, Leksema konec, Consumer<Shag> trassa) {
+        return razobrat(leksemy, konec, trassa, null);
+    }
+
+    public record Rezultat(Derevo.Programma programma, Oshibka oshibka) {
+    }
+
+    public Rezultat postroitDerevo(List<Leksema> leksemy, Leksema konec) {
+        SborshchikDereva derevo = new SborshchikDereva();
+        Oshibka oshibka = razobrat(leksemy, konec, null, derevo);
+        return new Rezultat(oshibka == null ? derevo.programma() : null, oshibka);
+    }
+
+    private Oshibka razobrat(List<Leksema> leksemy, Leksema konec, Consumer<Shag> trassa,
+                            SborshchikDereva derevo) {
         int[] stek = new int[32];
         int vershina = 0;
         int poziciya = 0;
@@ -70,6 +84,9 @@ public final class LrRazbor {
             int sostoyanie = stek[vershina];
             int cel = TABLICA.sdvig(sostoyanie, vhod.vid());
             if (cel != NET_PEREHODA) {
+                if (derevo != null) {
+                    derevo.sdvig(vhod);
+                }
                 if (trassa != null) {
                     trassa.accept(new Shag(sostoyanie, vhod, Deystvie.SDVIG, cel, null));
                 }
@@ -78,6 +95,9 @@ public final class LrRazbor {
                 LrTablica.Pravilo pravilo = TABLICA.svertka(sostoyanie, vhod.vid());
                 if (pravilo == null) {
                     return oshibka(vhod, sostoyanie, ozhidaemye(stek, vershina), trassa);
+                }
+                if (derevo != null) {
+                    derevo.svertka(pravilo);
                 }
                 vershina -= pravilo.dlina();
                 int predydushchee = stek[vershina];

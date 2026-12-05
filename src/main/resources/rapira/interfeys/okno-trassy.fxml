@@ -8,7 +8,7 @@
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="rapira.lexika.OknoTrassy" prefWidth="710" prefHeight="490" stylesheets="@rapira.css">
+      fx:controller="rapira.interfeys.OknoTrassy" prefWidth="710" prefHeight="490" stylesheets="@rapira.css">
     <HBox alignment="CENTER_LEFT" styleClass="top-bar">
         <Button fx:id="otkrytPravila" text="Правила грамматики…" onAction="#pokazatPravila" styleClass="secondary-action"/>
     </HBox>
