@@ -1,0 +1,59 @@
+package rapira.generaciya;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.spi.ToolProvider;
+
+import org.objectweb.asm.ClassTooLargeException;
+import org.objectweb.asm.MethodTooLargeException;
+
+import rapira.sintaksis.Derevo;
+
+/** Сохраняет байткод семантически проверенной программы и его дизассемблированный листинг. */
+public final class EksportBaytkoda {
+    private EksportBaytkoda() {
+    }
+
+    public record Rezultat(Path klass, Path listing) {
+    }
+
+    public static Rezultat sohranit(Derevo.Programma programma, Path papkaNaznacheniya) throws IOException {
+        ToolProvider javap = ToolProvider.findFirst("javap")
+                .orElseThrow(() -> new IOException("В используемом JDK отсутствует javap."));
+        byte[] baytkod;
+        try {
+            baytkod = new GeneratorBaytkoda().sformirovat(programma);
+        } catch (ClassTooLargeException | MethodTooLargeException e) {
+            throw new IOException("Размер программы превышает ограничение JVM для одного сгенерированного класса или метода.", e);
+        }
+
+        Path papka = Files.createTempDirectory(papkaNaznacheniya.toAbsolutePath(), "rapira-");
+        String imya = GeneratorBaytkoda.CLASS_NAME;
+        Path klass = papka.resolve(imya + ".class");
+        Path listing = papka.resolve(imya + ".javap.txt");
+        try {
+            Files.write(klass, baytkod);
+            StringWriter vyvod = new StringWriter();
+            StringWriter oshibki = new StringWriter();
+            int kod = javap.run(new PrintWriter(vyvod), new PrintWriter(oshibki),
+                    "-classpath", papka.toString(), "-c", "-l", "-p", "-s", imya);
+            if (kod != 0) {
+                throw new IOException("Не удалось подготовить листинг javap. " + oshibki.toString().strip());
+            }
+            Files.writeString(listing, vyvod.toString());
+            return new Rezultat(klass, listing);
+        } catch (IOException | RuntimeException e) {
+            for (Path put : new Path[]{listing, klass, papka}) {
+                try {
+                    Files.deleteIfExists(put);
+                } catch (IOException cleanup) {
+                    e.addSuppressed(cleanup);
+                }
+            }
+            throw e;
+        }
+    }
+}

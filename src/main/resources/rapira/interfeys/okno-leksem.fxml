@@ -157,8 +157,12 @@
                 <Label fx:id="sostoyanie" text="Выберите тест или откройте файл с исходным кодом."
                        wrapText="true" styleClass="result-detail"/>
             </VBox>
-            <Button fx:id="hodRazbora" text="Ход LR-разбора" visible="false" managed="false"
-                    onAction="#pokazatHodRazbora" styleClass="secondary-action, trace-action"/>
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <Button fx:id="hodRazbora" text="Ход LR-разбора" visible="false" managed="false"
+                        onAction="#pokazatHodRazbora" styleClass="secondary-action, trace-action"/>
+                <Button fx:id="sgenerirovatBaytkod" text="Сгенерировать байткод" visible="false" managed="false"
+                        onAction="#sgenerirovatBaytkod" styleClass="open-file, trace-action"/>
+            </HBox>
         </HBox>
     </bottom>
 </BorderPane>

@@ -37,6 +37,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.HBox;
+import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
@@ -44,6 +45,7 @@ import rapira.sintaksis.LrRazbor;
 import rapira.sintaksis.LrTrassa;
 import rapira.sintaksis.Derevo;
 import rapira.semantika.SemanticheskiyAnaliz;
+import rapira.generaciya.EksportBaytkoda;
 
 public final class UpravlenieOknom {
     @FXML private Button otkryt;
@@ -51,6 +53,7 @@ public final class UpravlenieOknom {
     @FXML private Button proveritLeksiku;
     @FXML private Button proveritSintaksis;
     @FXML private Button proveritSemantiku;
+    @FXML private Button sgenerirovatBaytkod;
     @FXML private Button hodRazbora;
     @FXML private ListView<Path> gotovyeTesty;
     @FXML private ListView<Path> granichnyeTesty;
@@ -104,6 +107,7 @@ public final class UpravlenieOknom {
         hodRazbora.managedProperty().bind(hodRazbora.visibleProperty());
         proveritLeksiku.managedProperty().bind(proveritLeksiku.visibleProperty());
         proveritSemantiku.managedProperty().bind(proveritSemantiku.visibleProperty());
+        sgenerirovatBaytkod.managedProperty().bind(sgenerirovatBaytkod.visibleProperty());
         rezultaty.managedProperty().bind(rezultaty.visibleProperty());
         panelDiagnostiki.managedProperty().bind(panelDiagnostiki.visibleProperty());
         uspeshnayaProverka.managedProperty().bind(uspeshnayaProverka.visibleProperty());
@@ -259,6 +263,28 @@ public final class UpravlenieOknom {
         Derevo.Programma programma = derevo;
         vypolnitVFone("Проверка семантики…", () -> semanticheskiyAnaliz.proverit(programma),
                 this::pokazatSemantiku, oshibka -> sostoyanie.setText("Ошибка проверки семантики: " + oshibka.getMessage()));
+    }
+
+    @FXML
+    private void sgenerirovatBaytkod() {
+        if (zanyato || !semantikaProverena || diagnostikaRazbora != null) {
+            return;
+        }
+        DirectoryChooser vybor = new DirectoryChooser();
+        vybor.setTitle("Выберите папку для класса и листинга");
+        File papka = vybor.showDialog(otkryt.getScene().getWindow());
+        if (papka == null) {
+            return;
+        }
+        sohranitBaytkod(papka.toPath());
+    }
+
+    private void sohranitBaytkod(Path papka) {
+        Derevo.Programma programma = derevo;
+        vypolnitVFone("Генерация байткода…", () -> EksportBaytkoda.sohranit(programma, papka), rezultat -> {
+            sostoyanie.setText("Класс и листинг сохранены в папке " + rezultat.klass().getParent());
+            pokazatZagolovokProverki();
+        }, oshibka -> sostoyanie.setText("Не удалось сохранить байткод. " + oshibka.getMessage()));
     }
 
     @FXML
@@ -507,6 +533,8 @@ public final class UpravlenieOknom {
         proveritSintaksis.setDisable(zanyato || !leksikaProydena || sintaksisProveren);
         proveritSemantiku.setVisible(derevo != null);
         proveritSemantiku.setDisable(zanyato || derevo == null || semantikaProverena);
+        sgenerirovatBaytkod.setVisible(semantikaProverena && diagnostikaRazbora == null);
+        sgenerirovatBaytkod.setDisable(zanyato);
         hodRazbora.setVisible(sintaksisProveren);
         hodRazbora.setDisable(zanyato);
     }
