@@ -6,6 +6,7 @@
 <?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
@@ -42,7 +43,7 @@
             <Label fx:id="priglashenie" text="Выберите тест слева или откройте файл Рапиры."
                    wrapText="true" styleClass="workspace-prompt"/>
             <VBox fx:id="rabochayaOblast" visible="false" managed="false">
-                <HBox alignment="CENTER_LEFT" spacing="8" styleClass="workflow-bar">
+                <FlowPane alignment="CENTER_LEFT" hgap="8" vgap="8" styleClass="workflow-bar">
                     <Button fx:id="proveritLeksiku" text="Лексика" accessibleText="Проверить лексику"
                             onAction="#proveritLeksiku" disable="true" styleClass="open-file, analysis-action"/>
                     <Button fx:id="proveritSintaksis" text="Синтаксис" accessibleText="Проверить синтаксис"
@@ -51,11 +52,17 @@
                             onAction="#proveritSemantiku" disable="true" styleClass="open-file, analysis-action"/>
                     <Button fx:id="sgenerirovatBaytkod" text="Сгенерировать байткод" disable="true"
                             onAction="#sgenerirovatBaytkod" styleClass="open-file, analysis-action"/>
-                </HBox>
+                    <Button fx:id="otkrytListing" text="Листинг байткода" minWidth="-Infinity"
+                            visible="false" managed="false" onAction="#pokazatListing"
+                            styleClass="secondary-action, listing-action"/>
+                </FlowPane>
                 <SplitPane fx:id="rezultaty" VBox.vgrow="ALWAYS">
                     <items>
                         <VBox spacing="8" minWidth="230" styleClass="code-panel">
                             <Label text="Исходный код" styleClass="panel-title"/>
+                            <Label fx:id="preduprezhdenieRedaktora" visible="false" managed="false"
+                                   wrapText="true" styleClass="result-detail"
+                                   text="Только чтение: файл содержит символы, которые редактор скрывает. Исправьте их во внешнем редакторе и откройте файл заново."/>
                             <TextArea fx:id="ishodnyyKod" wrapText="false" VBox.vgrow="ALWAYS" styleClass="source-code"/>
                         </VBox>
                     </items>
@@ -78,9 +85,6 @@
                        styleClass="result-title"/>
                 <Label fx:id="sostoyanie" minWidth="0" wrapText="true" styleClass="result-detail"/>
             </VBox>
-            <Button fx:id="otkrytListing" text="Открыть листинг" accessibleText="Открыть листинг байткода JVM"
-                    minWidth="-Infinity" visible="false" managed="false" onAction="#pokazatListing"
-                    styleClass="secondary-action, listing-action"/>
             <Button fx:id="hodRazbora" text="Ход LR-разбора" minWidth="-Infinity" visible="false" managed="false"
                     onAction="#pokazatHodRazbora" styleClass="secondary-action, trace-action"/>
         </HBox>

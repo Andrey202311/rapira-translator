@@ -6,6 +6,7 @@ import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -22,44 +23,67 @@ final class IshodnyyFayl {
     private final byte[] kontrolnayaSumma;
     private final boolean estBom;
     private final String perevodStroki;
+    private final boolean gotovyyPrimer;
 
-    private IshodnyyFayl(Path put, Path realnyyPut, byte[] kontrolnayaSumma, boolean estBom, String perevodStroki) {
+    private IshodnyyFayl(Path put, Path realnyyPut, byte[] kontrolnayaSumma, boolean estBom,
+                        String perevodStroki, boolean gotovyyPrimer) {
         this.put = put;
         this.realnyyPut = realnyyPut;
         this.kontrolnayaSumma = kontrolnayaSumma;
         this.estBom = estBom;
         this.perevodStroki = perevodStroki;
+        this.gotovyyPrimer = gotovyyPrimer;
     }
 
     record Prochitannyy(String kod, IshodnyyFayl fayl) {
     }
 
     static Prochitannyy otkryt(Path put) throws IOException {
+        put = put.toAbsolutePath().normalize();
         Path realnyyPut = put.toRealPath();
         byte[] dannye = Files.readAllBytes(realnyyPut);
         String kod = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(dannye)).toString();
         boolean estBom = kod.startsWith(BOM);
         String soderzhimoe = estBom ? kod.substring(BOM.length()) : kod;
         return new Prochitannyy(soderzhimoe, new IshodnyyFayl(put, realnyyPut, sha256().digest(dannye),
-                estBom, naytiPerevodStroki(soderzhimoe)));
+                estBom, naytiPerevodStroki(soderzhimoe), SpisokPrimerov.zashchishchennyyPut(put, realnyyPut)));
     }
 
     IshodnyyFayl sohranit(String kod) throws IOException {
+        if (gotovyyPrimer) {
+            throw new IOException("Изменения готового примера можно сохранить только в копию.");
+        }
+        return zapisat(kod, put, realnyyPut, false);
+    }
+
+    IshodnyyFayl sohranitKopiyu(Path novyyPut, String kod) throws IOException {
+        Path putKopii = novyyPut.toAbsolutePath().normalize();
+        Path realnyyPutKopii = putKopii.getParent().toRealPath().resolve(putKopii.getFileName());
+        if (SpisokPrimerov.zashchishchennyyPut(putKopii, realnyyPutKopii)) {
+            throw new IOException("Выберите папку вне каталога готовых примеров.");
+        }
+        try {
+            return zapisat(kod, putKopii, realnyyPutKopii, true);
+        } catch (FileAlreadyExistsException e) {
+            throw new IOException("Файл с таким именем уже существует. Выберите другое имя.", e);
+        }
+    }
+
+    private IshodnyyFayl zapisat(String kod, Path putFayla, Path realnyyPutFayla, boolean kopiya)
+            throws IOException {
         String tekst = (estBom ? BOM : "") + kod.replace("\n", perevodStroki);
         ByteBuffer utf8 = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(tekst));
         byte[] dannye = new byte[utf8.remaining()];
         utf8.get(dannye);
-        Path vremennyy = Files.createTempFile(realnyyPut.getParent(), ".rapira-", ".tmp");
+        Path vremennyy = Files.createTempFile(realnyyPutFayla.getParent(), ".rapira-", ".tmp");
         try {
             Files.write(vremennyy, dannye);
-            proveritVersiyu();
-            try {
-                Files.move(vremennyy, realnyyPut, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                proveritVersiyu();
-                Files.move(vremennyy, realnyyPut, StandardCopyOption.REPLACE_EXISTING);
+            if (kopiya) {
+                Files.move(vremennyy, realnyyPutFayla);
+            } else {
+                zamenitFayl(vremennyy);
             }
-            return new IshodnyyFayl(put, realnyyPut, sha256().digest(dannye), estBom, perevodStroki);
+            return new IshodnyyFayl(putFayla, realnyyPutFayla, sha256().digest(dannye), estBom, perevodStroki, false);
         } catch (IOException | RuntimeException e) {
             try {
                 Files.deleteIfExists(vremennyy);
@@ -68,6 +92,20 @@ final class IshodnyyFayl {
             }
             throw e;
         }
+    }
+
+    private void zamenitFayl(Path vremennyy) throws IOException {
+        proveritVersiyu();
+        try {
+            Files.move(vremennyy, realnyyPut, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException e) {
+            proveritVersiyu();
+            Files.move(vremennyy, realnyyPut, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    boolean gotovyyPrimer() {
+        return gotovyyPrimer;
     }
 
     private static String naytiPerevodStroki(String kod) {

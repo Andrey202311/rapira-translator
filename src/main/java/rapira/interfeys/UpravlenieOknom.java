@@ -56,6 +56,7 @@ public final class UpravlenieOknom {
     @FXML private TabPane panelTablic;
     @FXML private PanelTablic panelTablicController;
     @FXML private Label fayl;
+    @FXML private Label preduprezhdenieRedaktora;
     @FXML private Label sostoyanie;
     @FXML private Button otkrytListing;
     @FXML private HBox panelItoga;
@@ -88,9 +89,10 @@ public final class UpravlenieOknom {
         sostoyanie.visibleProperty().bind(sostoyanie.textProperty().isNotEmpty());
         sostoyanie.managedProperty().bind(sostoyanie.visibleProperty());
         otkrytListing.managedProperty().bind(otkrytListing.visibleProperty());
+        preduprezhdenieRedaktora.managedProperty().bind(preduprezhdenieRedaktora.visibleProperty());
         panelItoga.visibleProperty().bind(sostoyanie.visibleProperty()
                 .or(panelDiagnostiki.visibleProperty()).or(uspeshnayaProverka.visibleProperty())
-                .or(hodRazbora.visibleProperty()).or(otkrytListing.visibleProperty()));
+                .or(hodRazbora.visibleProperty()));
         panelItoga.managedProperty().bind(panelItoga.visibleProperty());
         sostoyanie.textProperty().addListener((svoystvo, staryyTekst, novyyTekst) -> uspeshnayaProverka.setVisible(false));
         panelDiagnostiki.visibleProperty().addListener((svoystvo, byloVidno, vidno) ->
@@ -102,7 +104,6 @@ public final class UpravlenieOknom {
         mestoOshibki.disableProperty().bind(otkryt.disableProperty());
         nastroitSpisokTestov();
         ishodnyyKod.textProperty().addListener((svoystvo, staryyKod, novyyKod) -> {
-            zagruzhennyyKod = null;
             obnovitKnopkuSohraneniya();
             if (analiz.leksika() != null) {
                 ochistitTablicy();
@@ -146,8 +147,7 @@ public final class UpravlenieOknom {
                 setGraphic(stroka);
             }
         });
-        Path papka = Path.of("primery").toAbsolutePath().normalize();
-        spisokTestov.getItems().setAll(SpisokPrimerov.zagruzit(papka));
+        spisokTestov.getItems().setAll(SpisokPrimerov.zagruzitDostupnye(SpisokPrimerov.papkaProekta()));
         spisokTestov.getSelectionModel().selectedItemProperty().addListener((svoystvo, staryy, primer) -> {
             if (!zanyato && primer != null && (otkrytyyFayl == null || !primer.put().equals(otkrytyyFayl.put()))) {
                 zagruzitFayl(primer.put());
@@ -192,10 +192,12 @@ public final class UpravlenieOknom {
             return;
         }
 
-        ButtonType sohranit = new ButtonType("Сохранить", ButtonBar.ButtonData.YES);
+        boolean primer = otkrytyyFayl.gotovyyPrimer();
+        ButtonType sohranit = new ButtonType(primer ? "Сохранить копию…" : "Сохранить", ButtonBar.ButtonData.YES);
         ButtonType propustit = new ButtonType("Не сохранять", ButtonBar.ButtonData.NO);
         Alert dialog = new Alert(Alert.AlertType.CONFIRMATION,
-                "Сохранить изменения в файле «" + otkrytyyFayl.put().getFileName() + "»?",
+                primer ? "Сохранить изменённый пример в новый файл?"
+                        : "Сохранить изменения в файле «" + otkrytyyFayl.put().getFileName() + "»?",
                 sohranit, propustit, ButtonType.CANCEL);
         dialog.setTitle("Несохранённые изменения");
         dialog.setHeaderText(null);
@@ -260,13 +262,12 @@ public final class UpravlenieOknom {
     private void sohranitBaytkod(Path papka) {
         Derevo.Programma programma = analiz.programma();
         vypolnitVFone("Генерация байткода…", () -> EksportBaytkoda.sohranit(programma, papka), rezultat -> {
-            sostoyanie.setText("Файлы сохранены в папке " + rezultat.klass().getParent());
-            uspeshnayaProverka.setText("Байткод сгенерирован");
-            uspeshnayaProverka.setVisible(true);
             if (oknoListinga == null) {
-                oknoListinga = new OknoListinga(otkryt.getScene().getWindow());
+                oknoListinga = new OknoListinga(otkryt.getScene().getWindow(), panelTablic);
             }
-            oknoListinga.obnovit(otkrytyyFayl.put().getFileName().toString(), rezultat.tekstListinga());
+            oknoListinga.obnovit(otkrytyyFayl.put().getFileName().toString(), rezultat.tekstListinga(),
+                    rezultat.klass().getParent());
+            pokazatItogProverki();
             otkrytListing.setVisible(true);
             pokazatListing();
         }, oshibka -> sostoyanie.setText("Не удалось подготовить файлы байткода. " + oshibka.getMessage()));
@@ -283,19 +284,50 @@ public final class UpravlenieOknom {
     }
 
     private void sohranitFayl(Runnable posleSohraneniya) {
+        if (!estNesohranennyePravki()) {
+            return;
+        }
         IshodnyyFayl fayl = otkrytyyFayl;
+        Path putKopii = null;
+        if (fayl.gotovyyPrimer()) {
+            putKopii = vybratPutKopii(fayl.put());
+            if (putKopii == null) {
+                Platform.runLater(this::obnovitVyborTesta);
+                return;
+            }
+        }
+
+        Path novyyPut = putKopii;
         String kod = ishodnyyKod.getText();
         String diagnostika = tekstItogaProverki();
-        vypolnitVFone("Сохранение файла…", () -> fayl.sohranit(kod), sohranennyy -> {
+        vypolnitVFone("Сохранение файла…",
+                () -> novyyPut == null ? fayl.sohranit(kod) : fayl.sohranitKopiyu(novyyPut, kod), sohranennyy -> {
             otkrytyyFayl = sohranennyy;
             sohranennyyKod = kod;
-            sostoyanie.setText("Сохранено: " + fayl.put().getFileName()
+            obnovitImyaFayla();
+            obnovitVyborTesta();
+            sostoyanie.setText("Сохранено: " + sohranennyy.put().getFileName()
                     + (diagnostika.isEmpty() ? "" : " · " + diagnostika));
             pokazatZagolovokProverki();
         }, oshibka -> {
             sostoyanie.setText("Ошибка сохранения: " + oshibka.getMessage());
             obnovitVyborTesta();
         }, posleSohraneniya);
+    }
+
+    private Path vybratPutKopii(Path primer) {
+        FileChooser vybor = new FileChooser();
+        vybor.setTitle("Сохранение копии примера");
+        vybor.getExtensionFilters().add(new FileChooser.ExtensionFilter("Исходный код Рапиры", "*.rap"));
+        String imya = primer.getFileName().toString();
+        int rasshirenie = imya.lastIndexOf('.');
+        vybor.setInitialFileName(imya.substring(0, rasshirenie > 0 ? rasshirenie : imya.length()) + "-kopiya.rap");
+        File domashnyayaPapka = new File(System.getProperty("user.home"));
+        if (domashnyayaPapka.isDirectory()) {
+            vybor.setInitialDirectory(domashnyayaPapka);
+        }
+        File vybrannyy = vybor.showSaveDialog(otkryt.getScene().getWindow());
+        return vybrannyy == null ? null : vybrannyy.toPath();
     }
 
     private <T> void vypolnitVFone(String status, Callable<T> deystvie, Consumer<T> gotov,
@@ -339,10 +371,11 @@ public final class UpravlenieOknom {
         String kod = prochitannyy.kod().replace("\r\n", "\n").replace('\r', '\n');
         ishodnyyKod.setText(kod);
         sohranennyyKod = ishodnyyKod.getText();
-        // Лексер должен увидеть символы, которые JavaFX удаляет из поля редактора.
+        // Если JavaFX отфильтровал символы, проверяем оригинал и защищаем файл от перезаписи.
         zagruzhennyyKod = kod.equals(sohranennyyKod) ? null : kod;
+        preduprezhdenieRedaktora.setVisible(zagruzhennyyKod != null);
         otkrytyyFayl = prochitannyy.fayl();
-        fayl.setText(otkrytyyFayl.put().getFileName().toString());
+        obnovitImyaFayla();
         obnovitVyborTesta();
         ishodnyyKod.positionCaret(0);
         sostoyanie.setText("Начните с лексической проверки.");
@@ -426,7 +459,12 @@ public final class UpravlenieOknom {
     }
 
     private void pokazatZagolovokProverki() {
-        uspeshnayaProverka.setText(analiz.semantikaProverena() ? "Семантических ошибок нет" : "Синтаксических ошибок нет");
+        if (oknoListinga != null && oknoListinga.estListing()) {
+            uspeshnayaProverka.setText("Байткод сгенерирован");
+        } else {
+            uspeshnayaProverka.setText(analiz.semantikaProverena()
+                    ? "Семантических ошибок нет" : "Синтаксических ошибок нет");
+        }
         uspeshnayaProverka.setVisible(analiz.sintaksisProveren() && analiz.diagnostika() == null);
     }
 
@@ -449,7 +487,7 @@ public final class UpravlenieOknom {
         this.zanyato = zanyato;
         obnovitKnopkiAnaliza();
         obnovitKnopkuSohraneniya();
-        ishodnyyKod.setEditable(!zanyato);
+        ishodnyyKod.setEditable(!zanyato && zagruzhennyyKod == null);
         spisokTestov.setDisable(zanyato);
         otkryt.setDisable(zanyato);
     }
@@ -471,12 +509,19 @@ public final class UpravlenieOknom {
         vybor.clearSelection();
     }
 
+    private void obnovitImyaFayla() {
+        String imya = otkrytyyFayl.put().getFileName().toString();
+        fayl.setText(otkrytyyFayl.gotovyyPrimer() ? "Готовый пример · " + imya : imya);
+    }
+
     private void obnovitKnopkuSohraneniya() {
+        sohranitFayl.setText(otkrytyyFayl != null && otkrytyyFayl.gotovyyPrimer()
+                ? "Сохранить копию…" : "Сохранить файл");
         sohranitFayl.setDisable(zanyato || !estNesohranennyePravki());
     }
 
     private boolean estNesohranennyePravki() {
-        return otkrytyyFayl != null && !ishodnyyKod.getText().equals(sohranennyyKod);
+        return otkrytyyFayl != null && zagruzhennyyKod == null && !ishodnyyKod.getText().equals(sohranennyyKod);
     }
 
     @FXML

@@ -6,10 +6,10 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 
-<TabPane fx:id="vkladki" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" minWidth="365" tabClosingPolicy="UNAVAILABLE" styleClass="analysis-tables"
+<TabPane fx:id="vkladki" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" minWidth="365" tabClosingPolicy="SELECTED_TAB" styleClass="analysis-tables"
          fx:controller="rapira.interfeys.PanelTablic">
     <tabs>
-        <Tab text="Лексемы">
+        <Tab text="Лексемы" closable="false">
             <TableView fx:id="leksemy">
                 <columnResizePolicy>
                     <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
@@ -25,7 +25,7 @@
                 </columns>
             </TableView>
         </Tab>
-        <Tab text="Идентификаторы">
+        <Tab text="Идентификаторы" closable="false">
             <TableView fx:id="identifikatory" accessibleText="Идентификаторы. Строка и столбец первого вхождения.">
                 <columnResizePolicy>
                     <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
@@ -41,7 +41,7 @@
                 </columns>
             </TableView>
         </Tab>
-        <Tab text="Константы">
+        <Tab text="Константы" closable="false">
             <TableView fx:id="konstanty">
                 <columnResizePolicy>
                     <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>

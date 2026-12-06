@@ -32,6 +32,24 @@ class IshodnyyFaylTest {
     }
 
     @Test
+    void kopiyaSohranyaetFormatIOtkryvaetsyaDlyaPravok() throws IOException {
+        Path original = papka.resolve("original.rap");
+        String ishodnyyTekst = "\uFEFFИМЕНА а;\r\nКНЦ;";
+        Files.writeString(original, ishodnyyTekst);
+        var fayl = IshodnyyFayl.otkryt(original).fayl();
+
+        Path kopiya = papka.resolve("kopiya.rap");
+        var sohranennaya = fayl.sohranitKopiyu(kopiya, "ИМЕНА б;\nКНЦ;");
+        assertEquals(kopiya, sohranennaya.put());
+        assertEquals("\uFEFFИМЕНА б;\r\nКНЦ;", Files.readString(kopiya));
+        assertThrows(IOException.class, () -> fayl.sohranitKopiyu(kopiya, "Другой текст"));
+        assertEquals("\uFEFFИМЕНА б;\r\nКНЦ;", Files.readString(kopiya));
+        sohranennaya.sohranit("ИМЕНА в;\nКНЦ;");
+        assertEquals("\uFEFFИМЕНА в;\r\nКНЦ;", Files.readString(kopiya));
+        assertEquals(ishodnyyTekst, Files.readString(original));
+    }
+
+    @Test
     void sohraneniePriVneshnemIzmenenii() throws IOException {
         Path put = papka.resolve("test.rap");
         Files.writeString(put, "Исходная версия");
