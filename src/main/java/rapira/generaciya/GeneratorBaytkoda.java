@@ -21,10 +21,12 @@ final class GeneratorBaytkoda {
     private final Map<String, Integer> slots = new LinkedHashMap<>();
     private MethodVisitor method;
     private boolean usesPower;
+    private int poslednyayaStroka;
 
-    byte[] sformirovat(Derevo.Programma programma) {
+    byte[] sformirovat(Derevo.Programma programma, String imyaIshodnika) {
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES);
         writer.visit(V17, ACC_PUBLIC | ACC_FINAL | ACC_SUPER, CLASS_NAME, null, "java/lang/Object", null);
+        writer.visitSource(imyaIshodnika, null);
         method = writer.visitMethod(ACC_PUBLIC | ACC_STATIC, "main", "([Ljava/lang/String;)V", null, null);
         method.visitCode();
 
@@ -37,6 +39,7 @@ final class GeneratorBaytkoda {
                 // Слот 0 уже занят параметром String[] args.
                 int index = slots.size() + 1;
                 slots.put(key(name), index);
+                otmetitStroku(name);
                 pushInt(0);
                 method.visitVarInsn(ISTORE, index);
             }
@@ -68,6 +71,7 @@ final class GeneratorBaytkoda {
     private void zapisatOperator(Derevo.Operator operator, ArrayDeque<Runnable> ochered) {
         if (operator instanceof Derevo.Prisvaivanie prisvaivanie) {
             zapisatVyrazhenie(prisvaivanie.vyrazhenie());
+            otmetitStroku(prisvaivanie.poluchatel());
             method.visitVarInsn(ISTORE, slots.get(key(prisvaivanie.poluchatel())));
         } else if (operator instanceof Derevo.Vybor vybor) {
             zapisatVybor(vybor, ochered);
@@ -87,6 +91,7 @@ final class GeneratorBaytkoda {
             }
         }
 
+        otmetitStroku(vybor.selektor());
         method.visitVarInsn(ILOAD, slots.get(key(vybor.selektor())));
         method.visitLookupSwitchInsn(inache, metki.keySet().stream().mapToInt(Integer::intValue).toArray(),
                 metki.values().toArray(Label[]::new));
@@ -113,17 +118,32 @@ final class GeneratorBaytkoda {
         while (!operandy.isEmpty()) {
             Object uzel = operandy.pop();
             if (uzel instanceof Derevo.Imya imya) {
+                otmetitStroku(imya.leksema());
                 method.visitVarInsn(ILOAD, slots.get(key(imya.leksema())));
             } else if (uzel instanceof Derevo.Konstanta konstanta) {
+                otmetitStroku(konstanta.leksema());
                 pushInt(konstanta.znachenie());
             } else if (uzel instanceof Derevo.Operaciya operaciya) {
                 operandy.push(operaciya.znak());
                 operandy.push(operaciya.pravyy());
                 operandy.push(operaciya.levyy());
             } else if (uzel instanceof Leksema znak) {
+                otmetitStroku(znak);
                 zapisatZnak(znak);
             }
         }
+    }
+
+    private void otmetitStroku(Leksema leksema) {
+        int stroka = leksema.stroka();
+        // В LineNumberTable JVM номер строки занимает два байта.
+        if (stroka <= 0 || stroka > 65535 || stroka == poslednyayaStroka) {
+            return;
+        }
+        Label metka = new Label();
+        method.visitLabel(metka);
+        method.visitLineNumber(stroka, metka);
+        poslednyayaStroka = stroka;
     }
 
     private void zapisatZnak(Leksema znak) {

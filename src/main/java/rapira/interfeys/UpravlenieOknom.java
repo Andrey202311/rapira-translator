@@ -261,7 +261,8 @@ public final class UpravlenieOknom {
 
     private void sohranitBaytkod(Path papka) {
         Derevo.Programma programma = analiz.programma();
-        vypolnitVFone("Генерация байткода…", () -> EksportBaytkoda.sohranit(programma, papka), rezultat -> {
+        String imyaFayla = otkrytyyFayl.put().getFileName().toString();
+        vypolnitVFone("Генерация байткода…", () -> EksportBaytkoda.sohranit(programma, papka, imyaFayla), rezultat -> {
             if (oknoListinga == null) {
                 oknoListinga = new OknoListinga(otkryt.getScene().getWindow(), panelTablic);
             }
@@ -284,12 +285,16 @@ public final class UpravlenieOknom {
     }
 
     private void sohranitFayl(Runnable posleSohraneniya) {
+        sohranitFayl(posleSohraneniya, false);
+    }
+
+    private void sohranitFayl(Runnable posleSohraneniya, boolean kopiya) {
         if (!estNesohranennyePravki()) {
             return;
         }
         IshodnyyFayl fayl = otkrytyyFayl;
         Path putKopii = null;
-        if (fayl.gotovyyPrimer()) {
+        if (kopiya || fayl.gotovyyPrimer()) {
             putKopii = vybratPutKopii(fayl.put());
             if (putKopii == null) {
                 Platform.runLater(this::obnovitVyborTesta);
@@ -312,12 +317,26 @@ public final class UpravlenieOknom {
         }, oshibka -> {
             sostoyanie.setText("Ошибка сохранения: " + oshibka.getMessage());
             obnovitVyborTesta();
+            if (oshibka instanceof IshodnyyFayl.KonfliktVersiy) {
+                predlozhitKopiyu(oshibka.getMessage(), posleSohraneniya);
+            }
         }, posleSohraneniya);
+    }
+
+    private void predlozhitKopiyu(String prichina, Runnable posleSohraneniya) {
+        ButtonType kopiya = new ButtonType("Сохранить копию…", ButtonBar.ButtonData.YES);
+        Alert dialog = new Alert(Alert.AlertType.CONFIRMATION, prichina, kopiya, ButtonType.CANCEL);
+        dialog.setTitle("Конфликт сохранения");
+        dialog.setHeaderText("Сохранить правки в новый файл?");
+        dialog.initOwner(otkryt.getScene().getWindow());
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) == kopiya) {
+            sohranitFayl(posleSohraneniya, true);
+        }
     }
 
     private Path vybratPutKopii(Path primer) {
         FileChooser vybor = new FileChooser();
-        vybor.setTitle("Сохранение копии примера");
+        vybor.setTitle("Сохранение копии исходного файла");
         vybor.getExtensionFilters().add(new FileChooser.ExtensionFilter("Исходный код Рапиры", "*.rap"));
         String imya = primer.getFileName().toString();
         int rasshirenie = imya.lastIndexOf('.');
@@ -357,11 +376,8 @@ public final class UpravlenieOknom {
             }
         });
         zadacha.setOnFailed(sobytie -> {
-            try {
-                priOshibke.accept(zadacha.getException());
-            } finally {
-                ustanovitZanyatost(false);
-            }
+            ustanovitZanyatost(false);
+            priOshibke.accept(zadacha.getException());
         });
         zapustitVFone(zadacha);
     }

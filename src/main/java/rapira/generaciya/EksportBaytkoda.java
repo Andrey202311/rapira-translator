@@ -21,11 +21,16 @@ public final class EksportBaytkoda {
     }
 
     public static Rezultat sohranit(Derevo.Programma programma, Path papkaNaznacheniya) throws IOException {
+        return sohranit(programma, papkaNaznacheniya, "RapiraGenerated.rap");
+    }
+
+    public static Rezultat sohranit(Derevo.Programma programma, Path papkaNaznacheniya, String imyaIshodnika)
+            throws IOException {
         ToolProvider javap = ToolProvider.findFirst("javap")
                 .orElseThrow(() -> new IOException("В используемом JDK отсутствует javap."));
         byte[] baytkod;
         try {
-            baytkod = new GeneratorBaytkoda().sformirovat(programma);
+            baytkod = new GeneratorBaytkoda().sformirovat(programma, imyaIshodnika);
         } catch (ClassTooLargeException | MethodTooLargeException e) {
             throw new IOException("Размер программы превышает ограничение JVM для одного сгенерированного класса или метода.", e);
         }

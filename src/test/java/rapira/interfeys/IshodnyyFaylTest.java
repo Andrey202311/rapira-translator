@@ -55,10 +55,40 @@ class IshodnyyFaylTest {
         Files.writeString(put, "Исходная версия");
         var fayl = IshodnyyFayl.otkryt(put).fayl();
         Files.writeString(put, "Изменение с диска");
-        assertThrows(IOException.class, () -> fayl.sohranit("Изменение в редакторе"));
+        assertThrows(IshodnyyFayl.KonfliktVersiy.class, () -> fayl.sohranit("Изменение в редакторе"));
         assertEquals("Изменение с диска", Files.readString(put));
         try (var spisok = Files.list(papka)) {
             assertEquals(List.of(put), spisok.toList());
+        }
+    }
+
+    @Test
+    void kopiyaPosleKonflikta() throws IOException {
+        Path put = papka.resolve("original.rap");
+        Files.writeString(put, "Исходная версия");
+        var fayl = IshodnyyFayl.otkryt(put).fayl();
+        Files.writeString(put, "Изменение с диска");
+        assertThrows(IshodnyyFayl.KonfliktVersiy.class, () -> fayl.sohranit("Правки"));
+        Path kopiya = papka.resolve("kopiya.rap");
+        var sohranennaya = fayl.sohranitKopiyu(kopiya, "Правки");
+        assertEquals("Изменение с диска", Files.readString(put));
+        assertEquals("Правки", Files.readString(kopiya));
+        sohranennaya.sohranit("Следующая редакция");
+        assertEquals("Следующая редакция", Files.readString(kopiya));
+    }
+
+    @Test
+    void ishodnikUdalen() throws IOException {
+        Path put = papka.resolve("original.rap");
+        Files.writeString(put, "Исходная версия");
+        var fayl = IshodnyyFayl.otkryt(put).fayl();
+        Files.delete(put);
+        assertThrows(IshodnyyFayl.KonfliktVersiy.class, () -> fayl.sohranit("Правки"));
+        Path kopiya = papka.resolve("kopiya.rap");
+        fayl.sohranitKopiyu(kopiya, "Правки");
+        assertEquals("Правки", Files.readString(kopiya));
+        try (var spisok = Files.list(papka)) {
+            assertEquals(List.of(kopiya), spisok.toList());
         }
     }
 

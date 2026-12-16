@@ -30,7 +30,7 @@ record DiagnostikaRazbora(String zagolovok, int stroka, int stolbec, String soob
                 .map(DiagnostikaRazbora::nazvanieTokena)
                 .collect(Collectors.joining(", "));
         return new DiagnostikaRazbora("Синтаксическая ошибка", naydeno.stroka(), naydeno.stolbec(),
-                soobshchenie, ozhidanie.isEmpty() ? "" : "Ожидалось: " + ozhidanie + ".");
+                soobshchenie + " Состояние LR: " + oshibka.sostoyanie() + ".", ozhidanie.isEmpty() ? "" : "Ожидалось: " + ozhidanie + ".");
     }
 
     static DiagnostikaRazbora izSemantiki(SemanticheskiyAnaliz.Oshibka oshibka) {

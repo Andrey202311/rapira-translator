@@ -29,8 +29,12 @@ public final class ProverkaGeneracii {
         String vyvod = imena.stream().map(imya -> imya + (imya.equals("a999") ? "=1\n" : "=0\n"))
                 .collect(Collectors.joining());
         proverit(papka, kod, vyvod, "istore_w");
+        proverit(papka, "ИМЕНА a,b,c,d,e; 2 ** 31 -> a; 0 ** 0 -> b; (0 - 7) / 3 -> c; d + 1 -> e; КНЦ;",
+                "a=-2147483648\nb=1\nc=-2\nd=0\ne=1\n", "idiv", "powInt", "LineNumberTable");
+        proveritOshibku(papka, "ИМЕНА a;\n1\n/\n0 -> a;\nКНЦ;", "/ by zero", 3);
+        proveritOshibku(papka, "ИМЕНА a;\n2\n**\n(0 - 1) -> a;\nКНЦ;", "Отрицательная степень", 3);
         proveritLimitMetoda(papka);
-        System.out.println("JVM: выполнено 7 классов, проверен лимит размера метода. Результаты: " + papka);
+        System.out.println("JVM: выполнено 8 корректных классов, проверены 2 ошибки исполнения и лимит размера метода. Результаты: " + papka);
     }
 
     private static void proverit(Path papka, String kod, String ozhidanie, String... instrukcii) throws Exception {
@@ -44,19 +48,36 @@ public final class ProverkaGeneracii {
             require(listing.contains(instrukciya), "В листинге отсутствует " + instrukciya);
         }
 
+        var rezultat = vypolnit(fayly.klass());
+        require(rezultat.kod() == 0 && rezultat.vyvod().equals(ozhidanie), "Неожиданный вывод:\n" + rezultat.vyvod());
+        require(!EksportBaytkoda.sohranit(programma, papka).klass().equals(fayly.klass()),
+                "Повторная генерация перезаписала предыдущий класс");
+    }
+
+    private static void proveritOshibku(Path papka, String kod, String ozhidanie, int stroka) throws Exception {
+        var fayly = EksportBaytkoda.sohranit(razobrat(kod), papka, "test.rap");
+        require(fayly.tekstListinga().contains("LineNumberTable"), "В листинге нет номеров строк");
+        var rezultat = vypolnit(fayly.klass());
+        require(rezultat.kod() != 0 && rezultat.vyvod().contains("ArithmeticException")
+                && rezultat.vyvod().contains(ozhidanie)
+                && rezultat.vyvod().contains("RapiraGenerated.main(test.rap:" + stroka + ")"),
+                "Неожиданная диагностика JVM:\n" + rezultat.vyvod());
+    }
+
+    private record Ispolnenie(int kod, String vyvod) { }
+
+    private static Ispolnenie vypolnit(Path klass) throws Exception {
         Path java = Path.of(System.getProperty("java.home"), "bin", "java");
-        Path stdout = fayly.klass().resolveSibling("stdout.txt");
+        Path stdout = klass.resolveSibling("stdout.txt");
         Process process = new ProcessBuilder(java.toString(), "-Dfile.encoding=UTF-8", "-Xverify:all", "-cp",
-                fayly.klass().getParent().toString(), "RapiraGenerated")
+                klass.getParent().toString(), "RapiraGenerated")
                 .redirectErrorStream(true).redirectOutput(stdout.toFile()).start();
         if (!process.waitFor(15, TimeUnit.SECONDS)) {
             process.destroyForcibly();
             throw new AssertionError("Сгенерированный класс не завершил выполнение");
         }
         String vyvod = Files.readString(stdout, StandardCharsets.UTF_8).replace("\r\n", "\n");
-        require(process.exitValue() == 0 && vyvod.equals(ozhidanie), "Неожиданный вывод:\n" + vyvod);
-        require(!EksportBaytkoda.sohranit(programma, papka).klass().equals(fayly.klass()),
-                "Повторная генерация перезаписала предыдущий класс");
+        return new Ispolnenie(process.exitValue(), vyvod);
     }
 
     private static void proveritLimitMetoda(Path papka) throws IOException {

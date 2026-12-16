@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.DigestInputStream;
@@ -38,6 +39,16 @@ final class IshodnyyFayl {
     record Prochitannyy(String kod, IshodnyyFayl fayl) {
     }
 
+    static final class KonfliktVersiy extends IOException {
+        KonfliktVersiy(String soobshchenie) {
+            super(soobshchenie);
+        }
+
+        KonfliktVersiy(String soobshchenie, IOException prichina) {
+            super(soobshchenie, prichina);
+        }
+    }
+
     static Prochitannyy otkryt(Path put) throws IOException {
         put = put.toAbsolutePath().normalize();
         Path realnyyPut = put.toRealPath();
@@ -53,7 +64,11 @@ final class IshodnyyFayl {
         if (gotovyyPrimer) {
             throw new IOException("Изменения готового примера можно сохранить только в копию.");
         }
-        return zapisat(kod, put, realnyyPut, false);
+        try {
+            return zapisat(kod, put, realnyyPut, false);
+        } catch (NoSuchFileException e) {
+            throw new KonfliktVersiy("Исходный файл или его папка больше недоступны. Ваши правки остались в редакторе.", e);
+        }
     }
 
     IshodnyyFayl sohranitKopiyu(Path novyyPut, String kod) throws IOException {
@@ -122,8 +137,12 @@ final class IshodnyyFayl {
     }
 
     private void proveritVersiyu() throws IOException {
-        if (!realnyyPut.equals(put.toRealPath()) || !Arrays.equals(kontrolnayaSumma, summaNaDiske())) {
-            throw new IOException("Файл изменился на диске после открытия. Ваши правки остались в редакторе.");
+        try {
+            if (!realnyyPut.equals(put.toRealPath()) || !Arrays.equals(kontrolnayaSumma, summaNaDiske())) {
+                throw new KonfliktVersiy("Файл изменился на диске после открытия. Ваши правки остались в редакторе.");
+            }
+        } catch (NoSuchFileException e) {
+            throw new KonfliktVersiy("Исходный файл больше недоступен по прежнему пути. Ваши правки остались в редакторе.", e);
         }
     }
 
