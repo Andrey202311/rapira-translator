@@ -24,6 +24,10 @@ public record TablicyRazbora(List<Leksema> leksemy, List<Imya> identifikatory,
         }
     }
 
+    /**
+     * Собирает поток лексем и таблицы имён и констант.
+     * При ошибке сохраняет элементы, прочитанные до неё.
+     */
     public static TablicyRazbora sobrat(PotokLeksem potok) {
         List<Leksema> leksemy = new ArrayList<>();
         Map<String, Schetchik> imena = new LinkedHashMap<>();

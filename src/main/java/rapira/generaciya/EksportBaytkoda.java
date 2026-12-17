@@ -24,6 +24,15 @@ public final class EksportBaytkoda {
         return sohranit(programma, papkaNaznacheniya, "RapiraGenerated.rap");
     }
 
+    /**
+     * Записывает класс в отдельную папку и сохраняет листинг, полученный через javap.
+     *
+     * @param programma дерево после семантической проверки
+     * @param papkaNaznacheniya существующий каталог для результатов генерации
+     * @param imyaIshodnika имя исходного файла для атрибута SourceFile
+     * @return пути к классу и листингу, а также текст листинга для интерфейса
+     * @throws IOException если класс или листинг не удалось сформировать либо сохранить
+     */
     public static Rezultat sohranit(Derevo.Programma programma, Path papkaNaznacheniya, String imyaIshodnika)
             throws IOException {
         ToolProvider javap = ToolProvider.findFirst("javap")

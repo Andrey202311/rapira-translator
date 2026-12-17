@@ -16,6 +16,8 @@ final class SborshchikDereva {
         polozhit(leksema);
     }
 
+    // Стек значений повторяет структуру стека разбора, но хранит лексемы и узлы.
+    // Каждая свёртка заменяет значения правой части одним результатом продукции.
     void svertka(LrTablica.Pravilo pravilo) {
         int nachalo = razmer - pravilo.dlina();
         Object uzel = switch (pravilo.nomer()) {

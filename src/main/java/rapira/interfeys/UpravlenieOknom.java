@@ -365,6 +365,7 @@ public final class UpravlenieOknom {
                 return deystvie.call();
             }
         };
+        // Обработчики завершения Task работают в потоке JavaFX и обновляют элементы окна.
         zadacha.setOnSucceeded(sobytie -> {
             try {
                 gotov.accept(zadacha.getValue());

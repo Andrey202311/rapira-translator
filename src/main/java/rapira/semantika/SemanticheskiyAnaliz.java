@@ -16,6 +16,12 @@ public final class SemanticheskiyAnaliz {
     public record Oshibka(String deystvie, Leksema mesto, String soobshchenie) {
     }
 
+    /**
+     * Проверяет объявления, употребления имён и метки вариантов ВЫБОР.
+     *
+     * @param programma дерево, полученное после успешного синтаксического разбора
+     * @return первая обнаруженная ошибка или {@code null}, если проверка пройдена
+     */
     public Oshibka proverit(Derevo.Programma programma) {
         Map<String, Leksema> imena = new HashMap<>();
         for (Derevo.Obyavlenie obyavlenie : programma.obyavleniya()) {

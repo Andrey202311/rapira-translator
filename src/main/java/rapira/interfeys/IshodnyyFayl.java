@@ -90,6 +90,7 @@ final class IshodnyyFayl {
         ByteBuffer utf8 = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(tekst));
         byte[] dannye = new byte[utf8.remaining()];
         utf8.get(dannye);
+        // Готовим данные рядом с назначением, чтобы ошибка записи не повредила исходник.
         Path vremennyy = Files.createTempFile(realnyyPutFayla.getParent(), ".rapira-", ".tmp");
         try {
             Files.write(vremennyy, dannye);

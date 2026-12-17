@@ -68,6 +68,13 @@ public final class LrRazbor {
     public record Rezultat(Derevo.Programma programma, Oshibka oshibka) {
     }
 
+    /**
+     * Выполняет LR-разбор и собирает дерево по сдвигам и свёрткам.
+     *
+     * @param leksemy лексемы исходной программы без признака конца ввода
+     * @param konec признак конца ввода с координатами конца исходника
+     * @return дерево при допуске или сведения о первой синтаксической ошибке
+     */
     public Rezultat postroitDerevo(List<Leksema> leksemy, Leksema konec) {
         SborshchikDereva derevo = new SborshchikDereva();
         Oshibka oshibka = razobrat(leksemy, konec, null, derevo);
@@ -99,6 +106,8 @@ public final class LrRazbor {
                 if (derevo != null) {
                     derevo.svertka(pravilo);
                 }
+                // После снятия правой части переход ищется из открывшегося состояния.
+                // Текущая лексема остаётся на входе до следующего сдвига.
                 vershina -= pravilo.dlina();
                 int predydushchee = stek[vershina];
                 if (TABLICA.dopusk(predydushchee, pravilo)) {

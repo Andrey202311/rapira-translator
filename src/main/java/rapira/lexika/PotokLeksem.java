@@ -32,6 +32,12 @@ public final class PotokLeksem {
         return tekst.startsWith("\uFEFF") ? tekst.substring(1) : tekst;
     }
 
+    /**
+     * Читает очередную лексему, пропуская пробельные символы.
+     *
+     * @return лексема с координатами или признак конца ввода
+     * @throws OshibkaLeksiki если входной фрагмент нельзя распознать
+     */
     public Leksema sleduyushchaya() throws OshibkaLeksiki {
         propustitProbely();
         int nachalo = poziciya;
